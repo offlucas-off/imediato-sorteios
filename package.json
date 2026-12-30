@@ -1,0 +1,15 @@
+{
+  "name": "imediato-sorteios",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Aplicativo interativo de sorteios para telão — Imediato Comunicação Interna",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

@@ -1,0 +1,393 @@
+/* ==========================================================================
+   Formato 3: Corrida Turbo — Identidade Visual Imediato
+   ========================================================================== */
+
+.race-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 12px;
+  font-family: var(--font-ui, 'Nunito', 'Segoe UI', sans-serif);
+  color: #FFFFFF;
+  user-select: none;
+}
+
+/* ---- Faixa Superior de Telemetria ---- */
+.race-telemetry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 18px;
+  background: var(--petrol-3, #04303B);
+  border: 1.5px solid rgba(89, 204, 167, 0.28);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.race-status-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.race-status-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--esmeralda, #03AB80);
+  flex-shrink: 0;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.race-stage[data-phase='countdown'] .race-status-dot {
+  background: var(--amarelo, #FFC629);
+  animation: racePulseDot 0.45s ease-in-out infinite alternate;
+}
+
+.race-stage[data-phase='racing'] .race-status-dot {
+  background: var(--amarelo, #FFC629);
+  box-shadow: 0 0 0 4px rgba(255, 198, 41, 0.25);
+  animation: racePulseDot 0.6s ease-in-out infinite alternate;
+}
+
+.race-stage[data-phase='finished'] .race-status-dot {
+  background: var(--amarelo, #FFC629);
+  box-shadow: 0 0 0 5px rgba(255, 198, 41, 0.35);
+}
+
+@keyframes racePulseDot {
+  from { transform: scale(0.9); opacity: 0.78; }
+  to { transform: scale(1.22); opacity: 1; }
+}
+
+.race-status-label {
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(1rem, 1.8vw, 1.35rem);
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.race-leader-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--navy, #001F40);
+  border: 2px solid var(--amarelo, #FFC629);
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(0.95rem, 1.65vw, 1.25rem);
+  color: #FFFFFF;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.race-leader-pill[hidden] {
+  display: none;
+}
+
+.race-leader-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.race-leader-tag {
+  color: var(--amarelo, #FFC629);
+  text-transform: uppercase;
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.race-leader-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 300px;
+}
+
+.race-meta-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.race-heat-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 90, 67, 0.75);
+  border: 1.5px solid var(--menta, #59CCA7);
+  color: var(--brisa, #D8F1EA);
+  font-weight: 700;
+  font-size: clamp(0.82rem, 1.15vw, 0.96rem);
+  letter-spacing: 0.01em;
+}
+
+.race-heat-badge[hidden] {
+  display: none;
+}
+
+.race-count-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 31, 64, 0.7);
+  border: 1.5px solid rgba(216, 241, 234, 0.22);
+  color: var(--brisa, #D8F1EA);
+  font-weight: 700;
+  font-size: clamp(0.82rem, 1.1vw, 0.95rem);
+}
+
+/* ---- Arena da Pista (Canvas 2D) ---- */
+.race-track-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 290px;
+  width: 100%;
+  border-radius: 12px;
+  background: var(--petrol-3, #04303B);
+  border: 2px solid rgba(89, 204, 167, 0.34);
+  overflow: hidden;
+}
+
+.race-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---- Overlay de Contagem Regressiva (3-2-1-JÁ!) ---- */
+.race-countdown {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  background: rgba(0, 31, 64, 0.62);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+  z-index: 4;
+}
+
+.race-countdown.is-visible {
+  opacity: 1;
+}
+
+.race-lights {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--navy, #001F40);
+  border: 2px solid rgba(89, 204, 167, 0.45);
+}
+
+.race-light {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(216, 241, 234, 0.18);
+  border: 2px solid rgba(216, 241, 234, 0.32);
+  transition: background-color 0.12s ease, transform 0.12s ease;
+}
+
+.race-light.is-lit-amber {
+  background: var(--amarelo, #FFC629);
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 5px rgba(255, 198, 41, 0.3);
+  transform: scale(1.12);
+}
+
+.race-light.is-lit-go {
+  background: var(--esmeralda, #03AB80);
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 6px rgba(3, 171, 128, 0.36);
+  transform: scale(1.18);
+}
+
+.race-countdown-value {
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 800;
+  font-size: clamp(4.2rem, 11vw, 8.2rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--amarelo, #FFC629);
+  text-shadow: 0 6px 0 var(--navy, #001F40);
+  animation: raceCountPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.race-countdown-value.is-go {
+  color: var(--menta, #59CCA7);
+}
+
+@keyframes raceCountPop {
+  0% { transform: scale(0.55); opacity: 0.2; }
+  65% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ---- Estado Vazio ---- */
+.race-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px;
+  background: var(--petrol-3, #04303B);
+  z-index: 5;
+}
+
+.race-empty[hidden] {
+  display: none;
+}
+
+.race-empty-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--verde-circuito, #005A43);
+  border: 2px solid var(--menta, #59CCA7);
+  color: var(--amarelo, #FFC629);
+}
+
+.race-empty-title {
+  margin: 0;
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  color: #FFFFFF;
+}
+
+.race-empty-desc {
+  margin: 0;
+  max-width: 480px;
+  font-size: clamp(0.98rem, 1.35vw, 1.15rem);
+  color: var(--brisa, #D8F1EA);
+  line-height: 1.45;
+}
+
+/* ---- Barra de Controles Inferior ---- */
+.race-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.race-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 26px;
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(1rem, 1.55vw, 1.25rem);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.15s ease, outline-color 0.12s ease;
+  outline: 4px solid transparent;
+  outline-offset: 2px;
+}
+
+.race-btn:focus-visible {
+  outline: 3px solid #FFFFFF;
+  outline-offset: 3px;
+}
+
+.race-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.race-btn-primary {
+  background: var(--esmeralda, #03AB80);
+  color: #FFFFFF;
+  min-width: 260px;
+}
+
+.race-btn-primary:hover:not(:disabled) {
+  background: #00BD8E;
+  outline-color: var(--amarelo, #FFC629);
+  transform: translateY(-1px);
+}
+
+.race-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.race-btn-secondary {
+  background: var(--petrol-3, #04303B);
+  color: var(--brisa, #D8F1EA);
+  border: 2px solid rgba(89, 204, 167, 0.45);
+  padding: 11px 18px;
+  font-size: clamp(0.92rem, 1.25vw, 1.06rem);
+}
+
+.race-btn-secondary:hover:not(:disabled) {
+  background: var(--nav-hover, #0E4A55);
+  color: #FFFFFF;
+  outline-color: var(--amarelo, #FFC629);
+}
+
+.race-btn-secondary[hidden] {
+  display: none;
+}
+
+.race-btn-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 31, 64, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-family: var(--font-ui, 'Nunito', 'Segoe UI', sans-serif);
+  font-size: 0.78em;
+  font-weight: 800;
+  color: var(--amarelo, #FFC629);
+}
+
+@media (max-width: 720px) {
+  .race-telemetry {
+    padding: 8px 12px;
+  }
+  .race-btn-primary {
+    min-width: 0;
+    width: 100%;
+  }
+}

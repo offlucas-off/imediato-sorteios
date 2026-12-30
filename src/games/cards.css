@@ -1,0 +1,523 @@
+/* ==========================================================================
+   Formato 4: Cartas Misteriosas — Identidade Visual Imediato
+   ========================================================================== */
+
+.cards-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  gap: 14px;
+  font-family: var(--font-ui, 'Nunito', 'Segoe UI', sans-serif);
+  color: #FFFFFF;
+  user-select: none;
+}
+
+/* ---- Cabeçalho de Palco ---- */
+.cards-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 18px;
+  background: var(--petrol-3, #04303B);
+  border: 1.5px solid rgba(89, 204, 167, 0.28);
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.cards-prompt-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.cards-prompt-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--verde-circuito, #005A43);
+  border: 1.5px solid var(--menta, #59CCA7);
+  color: var(--amarelo, #FFC629);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.cards-prompt-text {
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(1rem, 1.75vw, 1.35rem);
+  letter-spacing: -0.015em;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cards-pool-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(0, 31, 64, 0.72);
+  border: 1.5px solid rgba(89, 204, 167, 0.35);
+  color: var(--brisa, #D8F1EA);
+  font-weight: 700;
+  font-size: clamp(0.84rem, 1.15vw, 0.96rem);
+}
+
+/* ---- Mesa / Grade de Cartas ---- */
+.cards-board {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 290px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 6px;
+  overflow: hidden;
+}
+
+.cards-grid {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  max-width: 1220px;
+  gap: clamp(10px, 1.4vw, 18px);
+  align-content: center;
+  justify-content: center;
+}
+
+.cards-grid[data-cols='1'] {
+  grid-template-columns: minmax(210px, 320px);
+  grid-auto-rows: minmax(220px, 340px);
+}
+
+.cards-grid[data-cols='2'] {
+  grid-template-columns: repeat(2, minmax(170px, 280px));
+  grid-auto-rows: minmax(190px, 290px);
+}
+
+.cards-grid[data-cols='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cards-grid[data-cols='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* ---- Carta Individual (3D Flip) ---- */
+.mcard-slot {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 108px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  perspective: 1200px;
+  cursor: pointer;
+  border-radius: 12px;
+  outline: 4px solid transparent;
+  outline-offset: 2px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), outline-color 0.12s ease;
+  will-change: transform;
+}
+
+.mcard-slot:focus-visible {
+  outline: 3px solid #FFFFFF;
+  outline-offset: 4px;
+}
+
+.mcard-slot:hover:not(:disabled):not(.is-flipped):not(.is-shuffling) {
+  transform: translateY(-4px) scale(1.03);
+  outline-color: var(--amarelo, #FFC629);
+  z-index: 2;
+}
+
+.mcard-slot.is-spotlight {
+  transform: translateY(-5px) scale(1.055);
+  outline: 4px solid var(--amarelo, #FFC629);
+  outline-offset: 3px;
+  z-index: 4;
+}
+
+.mcard-slot.is-spotlight .mcard-back {
+  background-color: #07505A;
+  border-color: var(--amarelo, #FFC629);
+  box-shadow: 0 0 0 5px rgba(255, 198, 41, 0.28);
+}
+
+.mcard-slot.is-flipped,
+.mcard-slot.is-flipped:disabled {
+  cursor: default;
+  opacity: 1;
+  z-index: 3;
+}
+
+.mcard-slot.is-spotlight:disabled,
+.mcard-slot.is-shuffling:disabled,
+.mcard-slot:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.mcard-slot.is-shuffling {
+  pointer-events: none;
+  z-index: 5;
+}
+
+.mcard-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.64s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mcard-slot.is-flipped .mcard-inner {
+  transform: rotateY(180deg);
+}
+
+.mcard-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Verso da Carta (Estilo Circuito Imediato) ---- */
+.mcard-back {
+  background-color: var(--verde-circuito, #005A43);
+  background-image:
+    radial-gradient(#0B6B51 1.7px, transparent 1.7px),
+    linear-gradient(155deg, rgba(0, 90, 67, 0.94) 0%, rgba(4, 48, 59, 0.98) 100%);
+  background-size: 20px 20px, 100% 100%;
+  border: 2px solid rgba(89, 204, 167, 0.58);
+  padding: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.mcard-back-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  border: 2px solid rgba(89, 204, 167, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(6px, 1vw, 12px);
+}
+
+/* Cantoneiras geométricas sutis */
+.mcard-back-frame::before,
+.mcard-back-frame::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: var(--amarelo, #FFC629);
+  border-style: solid;
+  pointer-events: none;
+}
+
+.mcard-back-frame::before {
+  top: 6px;
+  left: 6px;
+  border-width: 2.5px 0 0 2.5px;
+  border-radius: 2px 0 0 0;
+}
+
+.mcard-back-frame::after {
+  bottom: 6px;
+  right: 6px;
+  border-width: 0 2.5px 2.5px 0;
+  border-radius: 0 0 2px 0;
+}
+
+.mcard-back-emblem {
+  color: var(--menta, #59CCA7);
+  opacity: 0.9;
+  line-height: 0;
+}
+
+.mcard-number {
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 800;
+  font-size: clamp(2.1rem, 4.4vw, 4.1rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--amarelo, #FFC629);
+}
+
+.mcard-back-hint {
+  font-family: var(--font-ui, 'Nunito', 'Segoe UI', sans-serif);
+  font-weight: 800;
+  font-size: clamp(0.66rem, 0.9vw, 0.78rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brisa, #D8F1EA);
+  opacity: 0.76;
+}
+
+/* ---- Frente da Carta (Revelada — Estilo Academia Imediato) ---- */
+.mcard-front {
+  transform: rotateY(180deg);
+  background: #FFFFFF;
+  border: 4px solid var(--amarelo, #FFC629);
+  box-shadow: 0 0 0 5px rgba(255, 198, 41, 0.24);
+  justify-content: space-between;
+}
+
+.mcard-front-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 12px;
+  background: var(--esmeralda, #03AB80);
+  border-bottom: 3px solid var(--amarelo, #FFC629);
+  flex-shrink: 0;
+}
+
+.mcard-front-num {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--navy, #001F40);
+  color: var(--amarelo, #FFC629);
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 800;
+  font-size: clamp(0.72rem, 1vw, 0.86rem);
+}
+
+.mcard-front-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(0.68rem, 0.95vw, 0.82rem);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+}
+
+.mcard-front-body {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  text-align: center;
+  min-height: 0;
+}
+
+.mcard-revealed-name {
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 800;
+  color: var(--navy, #001F40);
+  letter-spacing: -0.02em;
+  line-height: 1.14;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mcard-revealed-name[data-size='lg'] {
+  font-size: clamp(1.35rem, 2.3vw, 2.15rem);
+}
+
+.mcard-revealed-name[data-size='md'] {
+  font-size: clamp(1.1rem, 1.75vw, 1.65rem);
+}
+
+.mcard-revealed-name[data-size='sm'] {
+  font-size: clamp(0.92rem, 1.35vw, 1.25rem);
+}
+
+.mcard-front-accent {
+  height: 7px;
+  width: 100%;
+  background: var(--esmeralda, #03AB80);
+  flex-shrink: 0;
+}
+
+/* ---- Estado Vazio ---- */
+.cards-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px;
+  border-radius: 12px;
+  background: var(--petrol-3, #04303B);
+  border: 2px solid rgba(89, 204, 167, 0.32);
+  z-index: 6;
+}
+
+.cards-empty[hidden] {
+  display: none;
+}
+
+.cards-empty-icon {
+  width: 68px;
+  height: 68px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: var(--verde-circuito, #005A43);
+  border: 2px solid var(--menta, #59CCA7);
+  color: var(--amarelo, #FFC629);
+}
+
+.cards-empty-title {
+  margin: 0;
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(1.25rem, 2.2vw, 1.75rem);
+  color: #FFFFFF;
+}
+
+.cards-empty-desc {
+  margin: 0;
+  max-width: 480px;
+  font-size: clamp(0.98rem, 1.35vw, 1.15rem);
+  color: var(--brisa, #D8F1EA);
+  line-height: 1.45;
+}
+
+/* ---- Barra de Controles Inferior ---- */
+.cards-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.cards-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 24px;
+  font-family: var(--font-display, 'Prompt', 'Segoe UI', sans-serif);
+  font-weight: 700;
+  font-size: clamp(0.98rem, 1.5vw, 1.2rem);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.15s ease, outline-color 0.12s ease;
+  outline: 4px solid transparent;
+  outline-offset: 2px;
+}
+
+.cards-btn:focus-visible {
+  outline: 3px solid #FFFFFF;
+  outline-offset: 3px;
+}
+
+.cards-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.cards-btn-primary {
+  background: var(--esmeralda, #03AB80);
+  color: #FFFFFF;
+  min-width: 250px;
+}
+
+.cards-btn-primary:hover:not(:disabled) {
+  background: #00BD8E;
+  outline-color: var(--amarelo, #FFC629);
+  transform: translateY(-1px);
+}
+
+.cards-btn-secondary {
+  background: var(--petrol-3, #04303B);
+  color: var(--brisa, #D8F1EA);
+  border: 2px solid rgba(89, 204, 167, 0.45);
+  padding: 11px 18px;
+  font-size: clamp(0.92rem, 1.25vw, 1.06rem);
+}
+
+.cards-btn-secondary:hover:not(:disabled) {
+  background: var(--nav-hover, #0E4A55);
+  color: #FFFFFF;
+  outline-color: var(--amarelo, #FFC629);
+}
+
+.cards-btn-accent {
+  background: var(--navy, #001F40);
+  color: var(--amarelo, #FFC629);
+  border: 2px solid var(--amarelo, #FFC629);
+  padding: 11px 18px;
+  font-size: clamp(0.92rem, 1.25vw, 1.06rem);
+}
+
+.cards-btn-accent:hover:not(:disabled) {
+  background: #002C59;
+  outline-color: var(--amarelo, #FFC629);
+}
+
+.cards-btn-accent[hidden] {
+  display: none;
+}
+
+.cards-btn-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 31, 64, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-family: var(--font-ui, 'Nunito', 'Segoe UI', sans-serif);
+  font-size: 0.78em;
+  font-weight: 800;
+  color: var(--amarelo, #FFC629);
+}
+
+@media (max-width: 780px) {
+  .cards-grid[data-cols='4'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cards-btn-primary {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 540px) {
+  .cards-grid[data-cols='4'],
+  .cards-grid[data-cols='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

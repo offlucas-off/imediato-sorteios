@@ -1,0 +1,651 @@
+/* ==========================================================================
+   Imediato Sorteios — Format 2: Caça-Níquel de Sorteio
+   Visual identity: flat-geometric Imediato (#001F40, #04303B, #03AB80,
+   #59CCA7, #D8F1EA, #FFC629, #FFFFFF reel windows, Prompt + Nunito)
+   ========================================================================== */
+
+.slot-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: clamp(8px, 1.4vh, 20px) clamp(12px, 2vw, 32px);
+  gap: clamp(10px, 1.5vh, 18px);
+  box-sizing: border-box;
+  user-select: none;
+  font-family: 'Nunito', 'Segoe UI', sans-serif;
+  color: #FFFFFF;
+}
+
+.slot-stage [hidden] {
+  display: none !important;
+}
+
+/* Main Machine Assembly (Cabinet + Right Mechanical Lever) */
+.slot-machine-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 1120px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* Cabinet Chassis */
+.slot-cabinet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 980px;
+  background: #04303B;
+  border: 3px solid #59CCA7;
+  border-radius: 16px;
+  padding: clamp(10px, 1.5vh, 20px) clamp(14px, 2.2vw, 26px);
+  gap: clamp(8px, 1.2vh, 14px);
+  box-sizing: border-box;
+  transition: border-color 180ms ease;
+}
+
+.slot-cabinet[data-state='tension'] {
+  border-color: #FFC629;
+}
+
+.slot-cabinet[data-state='jackpot'] {
+  border-color: #FFC629;
+  background: #001F40;
+}
+
+/* Top Emerald Marquee */
+.slot-marquee {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: clamp(8px, 1.2vh, 13px) 20px;
+  border-radius: 10px;
+  background: #03AB80;
+  border: 3px solid #001F40;
+  color: #FFFFFF;
+  text-align: center;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.slot-cabinet[data-state='tension'] .slot-marquee {
+  background: #FFC629;
+  color: #001F40;
+}
+
+.slot-cabinet[data-state='jackpot'] .slot-marquee {
+  background: #FFC629;
+  color: #001F40;
+  animation: slot-jackpot-pulse 220ms ease-in-out infinite alternate;
+}
+
+.slot-marquee-diamond {
+  width: 12px;
+  height: 12px;
+  background: #FFC629;
+  border: 2px solid #001F40;
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.slot-cabinet[data-state='tension'] .slot-marquee-diamond,
+.slot-cabinet[data-state='jackpot'] .slot-marquee-diamond {
+  background: #03AB80;
+}
+
+.slot-marquee-title {
+  margin: 0;
+  font-family: 'Prompt', 'Segoe UI', sans-serif;
+  font-size: clamp(1.1rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+/* Chasing Bulb Rows (Top & Bottom of Cabinet) */
+.slot-bulb-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+}
+
+.slot-bulb {
+  width: clamp(9px, 1.1vw, 13px);
+  height: clamp(9px, 1.1vw, 13px);
+  border-radius: 999px;
+  background: #59CCA7;
+  border: 2px solid #001F40;
+  opacity: 0.45;
+  transition: opacity 90ms ease, transform 90ms ease, background-color 90ms ease;
+}
+
+.slot-bulb:nth-child(odd) {
+  background: #FFC629;
+}
+
+.slot-bulb.is-lit {
+  opacity: 1;
+  transform: scale(1.16);
+}
+
+.slot-cabinet[data-state='jackpot'] .slot-bulb {
+  background: #FFC629;
+  opacity: 1;
+  transform: scale(1.22);
+}
+
+/* Dark Navy Recessed Reel Housing */
+.slot-housing {
+  position: relative;
+  background: #001F40;
+  border: 3px solid #07505A;
+  border-radius: 12px;
+  padding: clamp(12px, 1.8vh, 20px) clamp(24px, 3vw, 38px);
+}
+
+.slot-reels-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 18px);
+}
+
+/* Crisp White Reel Window */
+.slot-reel-window {
+  position: relative;
+  height: clamp(204px, 36vh, 360px);
+  background: #FFFFFF;
+  border-radius: 10px;
+  border: 3px solid #04303B;
+  overflow: hidden;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.slot-reel-window[data-locked='true'] {
+  border-color: #03AB80;
+}
+
+.slot-cabinet[data-state='jackpot'] .slot-reel-window {
+  border-color: #FFC629;
+  background: #FFFDF2;
+}
+
+/* Subtle top & bottom cylinder depth veil (keeps center 100% pure crisp white) */
+.slot-reel-window::before,
+.slot-reel-window::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 31%;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.slot-reel-window::before {
+  top: 0;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 31, 64, 0.28) 0%,
+    rgba(0, 31, 64, 0.08) 65%,
+    rgba(0, 31, 64, 0) 100%
+  );
+  border-bottom: 1px solid rgba(0, 31, 64, 0.08);
+}
+
+.slot-reel-window::after {
+  bottom: 0;
+  background: linear-gradient(
+    to top,
+    rgba(0, 31, 64, 0.28) 0%,
+    rgba(0, 31, 64, 0.08) 65%,
+    rgba(0, 31, 64, 0) 100%
+  );
+  border-top: 1px solid rgba(0, 31, 64, 0.08);
+}
+
+/* Vertical GPU-Accelerated Reel Strip */
+.slot-reel-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+}
+
+.slot-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4px clamp(8px, 1.1vw, 16px);
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(0, 31, 64, 0.09);
+  position: relative;
+  overflow: hidden;
+}
+
+.slot-cell-accent {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  flex-shrink: 0;
+}
+
+.slot-cell-text {
+  font-family: 'Prompt', 'Segoe UI', sans-serif;
+  font-weight: 700;
+  font-size: clamp(1.05rem, min(2.15vw, 3.1vh), 2.15rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  color: #001F40;
+  text-align: center;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 100%;
+}
+
+.slot-cell-text--md {
+  font-size: clamp(0.95rem, min(1.75vw, 2.55vh), 1.7rem);
+  line-height: 1.08;
+}
+
+.slot-cell-text--sm {
+  font-size: clamp(0.84rem, min(1.4vw, 2.1vh), 1.38rem);
+  line-height: 1.08;
+  -webkit-line-clamp: 3;
+}
+
+/* Bold Gold Center Payline Bracket & Side Triangles (exact 1/3 cell alignment) */
+.slot-payline-bracket {
+  position: absolute;
+  left: -14px;
+  right: -14px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 33.333%;
+  pointer-events: none;
+  z-index: 6;
+  border: 4px solid #FFC629;
+  border-radius: 10px;
+  box-sizing: border-box;
+}
+
+.slot-cabinet[data-state='jackpot'] .slot-payline-bracket {
+  background: rgba(255, 198, 41, 0.18);
+  border-width: 5px;
+}
+
+.slot-payline-tri {
+  position: absolute;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: translateY(-50%);
+  z-index: 7;
+}
+
+.slot-payline-tri--left {
+  left: -4px;
+  border-top: 16px solid transparent;
+  border-bottom: 16px solid transparent;
+  border-left: 20px solid #FFC629;
+}
+
+.slot-payline-tri--right {
+  right: -4px;
+  border-top: 16px solid transparent;
+  border-bottom: 16px solid transparent;
+  border-right: 20px solid #FFC629;
+}
+
+/* Brief Golden JACKPOT! Flash Badge */
+.slot-jackpot-banner {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%) scale(0.85);
+  padding: 6px 24px;
+  border-radius: 999px;
+  background: #FFC629;
+  border: 3px solid #001F40;
+  color: #001F40;
+  font-family: 'Prompt', 'Segoe UI', sans-serif;
+  font-size: clamp(1.1rem, 2vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  z-index: 9;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease, transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.slot-cabinet[data-state='jackpot'] .slot-jackpot-banner {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+/* Individual Reel Lock Status Lamps */
+.slot-reel-status-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.6vw, 18px);
+  padding: 0 clamp(24px, 3vw, 38px);
+}
+
+.slot-reel-lamp {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: #001F40;
+  border: 1.5px solid #07505A;
+  color: #D8F1EA;
+  font-family: 'Prompt', 'Segoe UI', sans-serif;
+  font-size: clamp(0.75rem, 1.1vw, 0.92rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.slot-reel-lamp-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #1B8C8B;
+}
+
+.slot-reel-lamp[data-lamp='spinning'] {
+  border-color: #59CCA7;
+  color: #FFFFFF;
+}
+
+.slot-reel-lamp[data-lamp='spinning'] .slot-reel-lamp-dot {
+  background: #FFC629;
+}
+
+.slot-reel-lamp[data-lamp='slow'] {
+  border-color: #FFC629;
+  background: #07505A;
+  color: #FFC629;
+}
+
+.slot-reel-lamp[data-lamp='slow'] .slot-reel-lamp-dot {
+  background: #FFC629;
+}
+
+.slot-reel-lamp[data-lamp='locked'] {
+  background: #03AB80;
+  border-color: #59CCA7;
+  color: #FFFFFF;
+}
+
+.slot-reel-lamp[data-lamp='locked'] .slot-reel-lamp-dot {
+  background: #FFC629;
+}
+
+/* Interactive Right-Side Mechanical Lever */
+.slot-lever-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 66px;
+  height: 220px;
+  padding: 0;
+  margin-left: -3px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.slot-lever-btn:focus-visible {
+  outline: 3px solid #FFFFFF;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.slot-lever-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.92;
+}
+
+.slot-lever-mount {
+  width: 24px;
+  height: 82px;
+  background: #001F40;
+  border: 3px solid #59CCA7;
+  border-left: none;
+  border-radius: 0 12px 12px 0;
+  position: relative;
+  z-index: 2;
+}
+
+.slot-lever-arm {
+  position: absolute;
+  left: 16px;
+  top: 110px;
+  width: 14px;
+  height: 92px;
+  background: #59CCA7;
+  border: 2.5px solid #001F40;
+  border-radius: 999px;
+  transform-origin: center bottom;
+  transform: translateY(-92px) rotate(14deg);
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 1;
+}
+
+.slot-lever-knob {
+  position: absolute;
+  top: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: #FFC629;
+  border: 4px solid #001F40;
+  box-sizing: border-box;
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.slot-lever-knob::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #FFF9DB;
+}
+
+.slot-lever-btn:hover:not(:disabled) .slot-lever-knob {
+  background: #03AB80;
+  border-color: #FFC629;
+  transform: translateX(-50%) scale(1.1);
+}
+
+.slot-lever-btn.is-pulled .slot-lever-arm {
+  transform: translateY(-92px) rotate(148deg);
+  transition: transform 210ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Bottom Controls */
+.slot-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  flex-shrink: 0;
+}
+
+.slot-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: clamp(12px, 1.5vh, 16px) clamp(26px, 3vw, 42px);
+  border-radius: 12px;
+  border: 3px solid #59CCA7;
+  background: #03AB80;
+  color: #FFFFFF;
+  font-family: 'Prompt', 'Segoe UI', sans-serif;
+  font-size: clamp(1.05rem, 1.65vw, 1.38rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: transform 130ms ease, background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.slot-cta-btn:hover:not(:disabled) {
+  background: #FFC629;
+  border-color: #FFC629;
+  color: #001F40;
+  transform: translateY(-2px);
+}
+
+.slot-cta-btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.slot-cta-btn:focus-visible {
+  outline: 3px solid #FFFFFF;
+  outline-offset: 3px;
+}
+
+.slot-cta-btn:disabled {
+  background: #04303B;
+  border-color: #1B8C8B;
+  color: #D8F1EA;
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+.slot-cta-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: rgba(0, 31, 64, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  font-family: 'Nunito', 'Segoe UI', sans-serif;
+  font-size: 0.78em;
+  font-weight: 800;
+}
+
+.slot-cta-btn:hover:not(:disabled) .slot-cta-kbd {
+  background: rgba(0, 31, 64, 0.14);
+  border-color: #001F40;
+  color: #001F40;
+}
+
+.slot-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #04303B;
+  border: 1.5px solid #1B8C8B;
+  color: #D8F1EA;
+  font-size: clamp(0.9rem, 1.25vw, 1.05rem);
+  font-weight: 700;
+}
+
+.slot-count-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #FFC629;
+}
+
+/* Empty State */
+.slot-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  max-width: 540px;
+  padding: clamp(28px, 4vh, 44px) clamp(24px, 3vw, 40px);
+  border-radius: 12px;
+  background: #04303B;
+  border: 2px solid #59CCA7;
+  gap: 12px;
+  margin: auto;
+}
+
+.slot-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  background: #001F40;
+  border: 3px solid #FFC629;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFC629;
+  font-family: 'Prompt', 'Segoe UI', sans-serif;
+  font-size: 1.7rem;
+  font-weight: 800;
+}
+
+.slot-empty-title {
+  margin: 0;
+  font-family: 'Prompt', 'Segoe UI', sans-serif;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+.slot-empty-desc {
+  margin: 0;
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.45;
+  color: #D8F1EA;
+}
+
+@keyframes slot-jackpot-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.015);
+  }
+}
+
+@media (max-width: 760px) {
+  .slot-lever-btn {
+    display: none;
+  }
+
+  .slot-housing {
+    padding: 10px 14px;
+  }
+
+  .slot-reel-status-row {
+    padding: 0 14px;
+  }
+}
