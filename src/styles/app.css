@@ -362,13 +362,101 @@
   margin-left: 2px;
 }
 
+/* Botão Toggle "Sorteio Tenso" (Visível em Operação e Telão) */
+.tense-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 10px 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-petrol-strong);
+  background: var(--petrol-3);
+  color: var(--brisa);
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background var(--transition-fast), border-color var(--transition-fast),
+    color var(--transition-fast), box-shadow var(--transition-base),
+    transform var(--transition-fast);
+}
+
+.tense-toggle-btn:hover:not(:disabled):not(.is-active) {
+  background: var(--nav-hover);
+  border-color: #FF7A45;
+  color: var(--surface-white);
+}
+
+.tense-toggle-icon {
+  display: inline-flex;
+  align-items: center;
+  color: #FF7A45;
+  flex-shrink: 0;
+}
+
+.tense-toggle-state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--navy);
+  color: var(--amarelo);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.tense-toggle-btn.is-active {
+  background: linear-gradient(135deg, #FF7A45 0%, #FFC629 100%);
+  border: 2px solid var(--amarelo);
+  color: var(--navy);
+  box-shadow: 0 0 16px rgba(255, 122, 69, 0.34), 0 0 0 1px rgba(255, 198, 41, 0.35);
+  animation: tensePillPulse 2.2s ease-in-out infinite;
+}
+
+.tense-toggle-btn.is-active:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 20px rgba(255, 122, 69, 0.46), 0 0 0 1px rgba(255, 198, 41, 0.55);
+}
+
+.tense-toggle-btn.is-active .tense-toggle-icon {
+  color: var(--navy);
+}
+
+.tense-toggle-btn.is-active .tense-shortcut-kbd {
+  background: rgba(0, 31, 64, 0.2);
+  border-color: rgba(0, 31, 64, 0.34);
+  color: var(--navy);
+}
+
+@keyframes tensePillPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(255, 122, 69, 0.32), 0 0 0 0 rgba(255, 198, 41, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(255, 122, 69, 0.48), 0 0 0 4px rgba(255, 198, 41, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tense-toggle-btn.is-active {
+    animation: none;
+  }
+}
+
 /* Banner Dourado do Fluxo Combinado: "Sorteando prêmio para: <Nome>" */
 .recipient-banner {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: 36px;
-  max-width: min(460px, 100%);
+  max-width: min(350px, 100%);
   padding: 0 6px 0 12px;
   border-radius: var(--radius-pill);
   background: rgba(255, 198, 41, 0.16);
@@ -436,11 +524,21 @@
   border: 1px solid var(--border-petrol);
   overflow: auto;
   padding: 14px;
-  transition: border-color var(--transition-base);
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
 }
 
 .game-stage[data-layer='prizes'] {
   border-color: rgba(255, 198, 41, 0.45);
+}
+
+.app-shell.is-tense-mode .game-stage {
+  border-color: rgba(255, 122, 69, 0.65);
+  box-shadow: inset 0 0 0 1px rgba(255, 198, 41, 0.22), 0 0 22px rgba(255, 122, 69, 0.14);
+}
+
+.app-shell.is-tense-mode .game-stage[data-layer='prizes'] {
+  border-color: rgba(255, 198, 41, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(255, 122, 69, 0.3), 0 0 24px rgba(255, 198, 41, 0.16);
 }
 
 /* Rodapé sutil de atalhos do apresentador */
@@ -448,13 +546,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  padding: 8px 14px;
+  flex-wrap: nowrap;
+  gap: 8px 12px;
+  padding: 7px 12px;
   border-radius: var(--radius-nav);
   background: rgba(0, 31, 64, 0.62);
   border: 1px solid var(--border-petrol);
-  font-size: 0.82rem;
+  font-size: 0.79rem;
   color: var(--brisa);
   flex-shrink: 0;
 }
@@ -462,23 +560,29 @@
 .shortcut-strip {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 14px;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .shortcut-item {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .stage-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   font-weight: 700;
   color: var(--menta);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .stage-status-pill[data-layer='prizes'] {
@@ -1383,6 +1487,25 @@ body.telao-mode .app-header:focus-within {
   color: var(--navy);
 }
 
+.winner-tense-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: #FFF1E6;
+  border: 2px solid #FF7A45;
+  color: var(--navy);
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.winner-tense-badge .ui-icon--tense {
+  color: #FF7A45;
+}
+
 .winner-recipient-kicker {
   margin: 0;
   display: inline-flex;
@@ -1670,6 +1793,11 @@ body.telao-mode .app-header:focus-within {
 
   .game-stage {
     min-height: 540px;
+  }
+
+  .stage-footer,
+  .shortcut-strip {
+    flex-wrap: wrap;
   }
 
   .presenter-sidebar {

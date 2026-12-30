@@ -46,6 +46,22 @@
   background: #001F40;
 }
 
+.roleta-ticker[data-state='tense-crawl'] {
+  border-color: #FFC629;
+  background: #001F40;
+}
+
+.roleta-ticker[data-state='tense-hold'] {
+  border-color: #FF7A45;
+  background: #001F40;
+  animation: roleta-tense-border 320ms ease-in-out infinite alternate;
+}
+
+.roleta-ticker[data-state='tense-twist'] {
+  border-color: #FFC629;
+  background: #07505A;
+}
+
 .roleta-ticker[data-state='winner'] {
   border-color: #FFC629;
   background: #FFC629;
@@ -65,12 +81,38 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
   flex-shrink: 0;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.roleta-ticker[data-state='tense-crawl'] .roleta-ticker-tag {
+  background: #07505A;
+  color: #FFC629;
+}
+
+.roleta-ticker[data-state='tense-hold'] .roleta-ticker-tag {
+  background: #FF7A45;
+  color: #001F40;
+}
+
+.roleta-ticker[data-state='tense-twist'] .roleta-ticker-tag {
+  background: #FFC629;
+  color: #001F40;
 }
 
 .roleta-ticker[data-state='winner'] .roleta-ticker-tag {
   background: #001F40;
   color: #FFC629;
+}
+
+@keyframes roleta-tense-border {
+  from {
+    border-color: #FF7A45;
+  }
+  to {
+    border-color: #FFC629;
+  }
 }
 
 .roleta-ticker-swatch {

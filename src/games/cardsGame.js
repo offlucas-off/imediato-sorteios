@@ -54,6 +54,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
   let timers = new Set();
   let resizeObserver = null;
 
+  let headerEl = null;
   let promptTextEl = null;
   let poolBadgeEl = null;
   let boardEl = null;
@@ -106,9 +107,12 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
     return FALLBACK_PALETTE[((index % FALLBACK_PALETTE.length) + FALLBACK_PALETTE.length) % FALLBACK_PALETTE.length];
   }
 
-  function setPrompt(text) {
+  function setPrompt(text, isTenseStyle = false) {
     if (promptTextEl) {
       promptTextEl.textContent = text;
+    }
+    if (headerEl) {
+      headerEl.classList.toggle('is-tense-prompt', Boolean(isTenseStyle));
     }
   }
 
@@ -275,7 +279,18 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
 
   function clearSpotlightClasses() {
     cards.forEach((c) => {
-      if (c.el) c.el.classList.remove('is-spotlight');
+      if (c.el) {
+        c.el.classList.remove(
+          'is-spotlight',
+          'is-tense-lock',
+          'is-fakeout-miss',
+          'is-finalist',
+          'is-dimmed',
+          'is-tense-tremble',
+          'is-tense-peek-open',
+          'is-tense-peek-snap'
+        );
+      }
     });
   }
 
@@ -357,7 +372,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
     }, 430);
   }
 
-  function revealCard(card) {
+  function commitCardFlip(card, { slowFlip = false } = {}) {
     if (!mounted || !card || card.flipped) {
       setBusy(false);
       return;
@@ -371,7 +386,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
       return;
     }
 
-    // Exact 1/N uniform draw across the ENTIRE active list!
+    // Exact 1/N uniform draw across the ENTIRE active list — populated ONLY when the real flip begins!
     const winIdx = pickFairIndex(pool.length);
     const winItem = pool[winIdx];
     const winColor = getItemColor(winIdx);
@@ -379,6 +394,8 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
     card.flipped = true;
     card.item = winItem;
     card.color = winColor;
+
+    clearSpotlightClasses();
 
     if (card.el) {
       const nameEl = card.el.querySelector('.mcard-revealed-name');
@@ -390,13 +407,13 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
       if (accentEl) {
         accentEl.style.backgroundColor = winColor;
       }
-      card.el.classList.remove('is-spotlight');
+      card.el.classList.toggle('is-tense-slow-flip', Boolean(slowFlip));
       card.el.classList.add('is-flipped');
       card.el.setAttribute('aria-label', `Carta ${card.numberLabel}: ${winItem}`);
     }
 
     soundEngine?.playCardFlip?.();
-    setPrompt(`Carta ${card.numberLabel} revelada!`);
+    setPrompt(`Carta ${card.numberLabel} revelada!`, false);
 
     safeTimeout(() => {
       lastWinnerTimestamp = performance.now();
@@ -410,7 +427,85 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
           gameName: 'Cartas Misteriosas',
         });
       }
-    }, REVEAL_HOLD_MS);
+    }, slowFlip ? 880 : REVEAL_HOLD_MS);
+  }
+
+  function revealCardWithTease(card) {
+    if (!mounted || !card || card.flipped) {
+      setBusy(false);
+      return;
+    }
+
+    const pool = readItems();
+    activeItems = pool;
+    if (pool.length === 0) {
+      setBusy(false);
+      rebuildGrid([]);
+      return;
+    }
+
+    clearSpotlightClasses();
+
+    // Ensure front face text stays completely blank during the tease so nothing can spoil the winner
+    if (card.el) {
+      const nameEl = card.el.querySelector('.mcard-revealed-name');
+      if (nameEl) nameEl.textContent = '';
+    }
+
+    // Randomly choose one of 2 playful reveal teases (~1.15s - 1.45s before the real 180° flip)
+    const teaseVariant = pickFairIndex(2);
+
+    if (teaseVariant === 0) {
+      // Variant A: Tremor de Suspense + Virada Lenta
+      if (card.el) card.el.classList.add('is-tense-tremble');
+      setPrompt(`⚡ SEGURA A EMOÇÃO... #${card.numberLabel}`, true);
+      soundEngine?.playTenseHeartbeat?.(0.65);
+      soundEngine?.playTenseRiser?.(1.25);
+
+      safeTimeout(() => {
+        soundEngine?.playTenseHeartbeat?.(0.85);
+      }, 420);
+
+      safeTimeout(() => {
+        soundEngine?.playTenseHeartbeat?.(1.0);
+      }, 820);
+
+      safeTimeout(() => {
+        commitCardFlip(card, { slowFlip: true });
+      }, 1220);
+      return;
+    }
+
+    // Variant B: Espiadinha (Micro-Peek Tease to ~42° -> snap back to 0° -> pause -> real 180° flip!)
+    if (card.el) card.el.classList.add('is-tense-peek-open');
+    setPrompt(`⚡ DANDO UMA ESPIADINHA NA #${card.numberLabel}...`, true);
+    soundEngine?.playTenseRiser?.(0.55);
+    soundEngine?.playTenseHeartbeat?.(0.72);
+
+    safeTimeout(() => {
+      if (card.el) {
+        card.el.classList.remove('is-tense-peek-open');
+        card.el.classList.add('is-tense-peek-snap');
+      }
+      soundEngine?.playTenseFakeout?.();
+      setPrompt('⚡ OPA! CALMA AÍ...', true);
+    }, 560);
+
+    safeTimeout(() => {
+      soundEngine?.playTenseHeartbeat?.(1.0);
+    }, 920);
+
+    safeTimeout(() => {
+      commitCardFlip(card, { slowFlip: true });
+    }, 1180);
+  }
+
+  function revealCard(card, isTense = false) {
+    if (isTense && activeItems.length >= 2) {
+      revealCardWithTease(card);
+    } else {
+      commitCardFlip(card, { slowFlip: false });
+    }
   }
 
   function handleAudiencePick(cardIndex) {
@@ -425,17 +520,268 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
       return;
     }
 
+    const isTense = Boolean(store?.getTenseMode?.());
+
     soundEngine?.unlock?.();
     clearAllTimers();
     clearSpotlightClasses();
     setBusy(true);
-    revealCard(card);
+    revealCard(card, isTense);
   }
 
-  function runSpotlightDraw() {
+  function buildRandomHops(faceDown, count, endCard, avoidFirst = null) {
+    const seq = [];
+    let lastCard = avoidFirst;
+    for (let i = 0; i < count - 1; i += 1) {
+      let candidate;
+      let guard = 0;
+      do {
+        candidate = faceDown[pickFairIndex(faceDown.length)];
+        guard += 1;
+      } while (
+        guard < 14 &&
+        (candidate === lastCard || (i === count - 2 && endCard && candidate === endCard))
+      );
+      seq.push(candidate);
+      lastCard = candidate;
+    }
+    if (endCard) seq.push(endCard);
+    return seq;
+  }
+
+  function runTenseSpotlightDraw(faceDown) {
+    if (faceDown.length === 1) {
+      const onlyCard = faceDown[0];
+      if (onlyCard.el) onlyCard.el.classList.add('is-spotlight');
+      soundEngine?.playCardSpotlight?.();
+      setPrompt(`⚡ ABRINDO CARTA #${onlyCard.numberLabel}...`, true);
+      safeTimeout(() => {
+        revealCardWithTease(onlyCard);
+      }, 340);
+      return;
+    }
+
+    const targetCard = faceDown[pickFairIndex(faceDown.length)];
+    const otherCards = faceDown.filter((c) => c !== targetCard);
+    const scriptIndex = pickFairIndex(3);
+
+    if (scriptIndex === 0) {
+      // Script 1: Falsa Parada + Salto Surpresa (~5.2s)
+      const decoyCard = otherCards[pickFairIndex(otherCards.length)];
+      const firstHops = buildRandomHops(faceDown, Math.min(15, Math.max(11, faceDown.length + 3)), decoyCard);
+      const secondHops = buildRandomHops(
+        faceDown,
+        Math.min(14, Math.max(10, faceDown.length + 2)),
+        targetCard,
+        decoyCard
+      );
+
+      // Phase A: Decelerate onto decoy (~2.05s)
+      const rawA = firstHops.map((_, i) => {
+        const t = i / Math.max(1, firstHops.length - 1);
+        return 58 + t * t * 240;
+      });
+      const scaleA = 2050 / rawA.reduce((a, b) => a + b, 0);
+
+      setPrompt('⚡ ESCOLHENDO UMA CARTA...', true);
+
+      let elapsed = 0;
+      firstHops.forEach((card, idx) => {
+        safeTimeout(() => {
+          clearSpotlightClasses();
+          if (card.el) card.el.classList.add('is-spotlight');
+          soundEngine?.playCardSpotlight?.();
+
+          if (idx === firstHops.length - 1) {
+            // Phase B: Fake stop on decoy for ~0.68s!
+            if (card.el) card.el.classList.add('is-tense-lock');
+            setPrompt(`⚡ SERÁ A #${decoyCard.numberLabel}?!`, true);
+            soundEngine?.playTenseHeartbeat?.(0.76);
+
+            safeTimeout(() => {
+              soundEngine?.playTenseHeartbeat?.(0.95);
+            }, 330);
+
+            // Phase C: Jump away + second sprint onto the real card (~2.25s)
+            safeTimeout(() => {
+              clearSpotlightClasses();
+              if (decoyCard.el) decoyCard.el.classList.add('is-fakeout-miss');
+              soundEngine?.playTenseFakeout?.();
+              setPrompt('⚡ OPA! FUGIU! SEGURA AÍ!', true);
+
+              const rawB = secondHops.map((_, j) => {
+                const t = j / Math.max(1, secondHops.length - 1);
+                return 64 + t * t * 230;
+              });
+              const scaleB = 2200 / rawB.reduce((a, b) => a + b, 0);
+
+              let elapsedB = 90;
+              secondHops.forEach((c2, j) => {
+                safeTimeout(() => {
+                  clearSpotlightClasses();
+                  if (c2.el) c2.el.classList.add('is-spotlight');
+                  soundEngine?.playCardSpotlight?.();
+
+                  if (j === secondHops.length - 1) {
+                    setPrompt(`⚡ CARTA #${targetCard.numberLabel} ESCOLHIDA!`, true);
+                    safeTimeout(() => {
+                      revealCardWithTease(targetCard);
+                    }, 240);
+                  }
+                }, Math.round(elapsedB));
+                elapsedB += rawB[j] * scaleB;
+              });
+            }, 680);
+          }
+        }, Math.round(elapsed));
+        elapsed += rawA[idx] * scaleA;
+      });
+      return;
+    }
+
+    if (scriptIndex === 1) {
+      // Script 2: Duelo Ping-Pong de 2 Finalistas (~5.3s)
+      const rivalCard = otherCards[pickFairIndex(otherCards.length)];
+      const introHops = buildRandomHops(faceDown, Math.min(16, Math.max(12, faceDown.length + 4)), rivalCard);
+      const rawIntro = introHops.map((_, i) => 62 + (i / Math.max(1, introHops.length - 1)) * 70);
+      const scaleIntro = 1750 / rawIntro.reduce((a, b) => a + b, 0);
+
+      setPrompt('⚡ FILTRANDO OS FINALISTAS...', true);
+
+      let elapsed = 0;
+      introHops.forEach((card, idx) => {
+        safeTimeout(() => {
+          clearSpotlightClasses();
+          if (card.el) card.el.classList.add('is-spotlight');
+          soundEngine?.playCardSpotlight?.();
+
+          if (idx === introHops.length - 1) {
+            // Lock onto 2 finalists and dim all others
+            const pairNums = [targetCard.numberLabel, rivalCard.numberLabel].sort();
+            setPrompt(`⚡ DUELO FINAL! #${pairNums[0]} vs #${pairNums[1]}`, true);
+            soundEngine?.playTenseRiser?.(2.9);
+
+            cards.forEach((c) => {
+              if (!c.el) return;
+              c.el.classList.remove('is-spotlight');
+              if (c === targetCard || c === rivalCard) {
+                c.el.classList.add('is-finalist');
+              } else {
+                c.el.classList.add('is-dimmed');
+              }
+            });
+
+            // 10 bounces alternating rival -> target -> ... -> target
+            const bounces = 10;
+            const pingSeq = [];
+            for (let b = 0; b < bounces; b += 1) {
+              // Last index (bounces - 1 = 9, odd) MUST be targetCard
+              const isTargetTurn = (bounces - 1 - b) % 2 === 0;
+              pingSeq.push(isTargetTurn ? targetCard : rivalCard);
+            }
+
+            const rawPing = pingSeq.map((_, b) => {
+              const t = b / Math.max(1, pingSeq.length - 1);
+              return 135 + t * t * 340;
+            });
+            const scalePing = 2950 / rawPing.reduce((a, b) => a + b, 0);
+
+            let pingElapsed = 380;
+            pingSeq.forEach((pCard, b) => {
+              safeTimeout(() => {
+                if (targetCard.el) targetCard.el.classList.remove('is-spotlight');
+                if (rivalCard.el) rivalCard.el.classList.remove('is-spotlight');
+                if (pCard.el) pCard.el.classList.add('is-spotlight');
+
+                const intensity = 0.45 + (b / Math.max(1, pingSeq.length - 1)) * 0.55;
+                soundEngine?.playTenseHeartbeat?.(intensity);
+                soundEngine?.playCardSpotlight?.();
+
+                if (b === pingSeq.length - 1) {
+                  setPrompt(`⚡ VENCEU O DUELO: #${targetCard.numberLabel}!`, true);
+                  safeTimeout(() => {
+                    revealCardWithTease(targetCard);
+                  }, 260);
+                }
+              }, Math.round(pingElapsed));
+              pingElapsed += rawPing[b] * scalePing;
+            });
+          }
+        }, Math.round(elapsed));
+        elapsed += rawIntro[idx] * scaleIntro;
+      });
+      return;
+    }
+
+    // Script 3: Acelera / Freia Errático (~5.1s)
+    const erraticPhases = [
+      { count: 4, minMs: 185, maxMs: 255, label: '⚡ QUASE PARANDO...', sfx: 'heartbeat', intensity: 0.52 },
+      { count: 6, minMs: 56, maxMs: 76, label: '⚡ ACELEROU!', sfx: 'rewind' },
+      { count: 4, minMs: 235, maxMs: 325, label: '⚡ VAI PARAR?!', sfx: 'heartbeat', intensity: 0.78 },
+      { count: 5, minMs: 62, maxMs: 88, label: '⚡ MUDOU DE IDEIA!', sfx: 'fakeout' },
+      { count: 4, minMs: 215, maxMs: 350, label: '⚡ TRAVANDO...', sfx: 'heartbeat', intensity: 0.96 },
+    ];
+    const totalSteps = erraticPhases.reduce((acc, ph) => acc + ph.count, 0);
+    const erraticSeq = buildRandomHops(faceDown, totalSteps, targetCard);
+
+    const stepPlan = [];
+    let cursor = 0;
+    erraticPhases.forEach((ph) => {
+      for (let k = 0; k < ph.count; k += 1) {
+        const t = ph.count > 1 ? k / (ph.count - 1) : 1;
+        stepPlan.push({
+          card: erraticSeq[cursor],
+          delay: ph.minMs + t * (ph.maxMs - ph.minMs),
+          isPhaseStart: k === 0,
+          label: ph.label,
+          sfx: ph.sfx,
+          intensity: ph.intensity,
+        });
+        cursor += 1;
+      }
+    });
+
+    const totalRaw = stepPlan.reduce((sum, s) => sum + s.delay, 0);
+    const scaleErratic = 5050 / totalRaw;
+
+    setPrompt('⚡ SORTEIO TENSO...', true);
+
+    let elapsed = 0;
+    stepPlan.forEach((step, idx) => {
+      safeTimeout(() => {
+        clearSpotlightClasses();
+        if (step.card.el) step.card.el.classList.add('is-spotlight');
+        soundEngine?.playCardSpotlight?.();
+
+        if (step.isPhaseStart) {
+          setPrompt(step.label, true);
+          if (step.sfx === 'rewind') soundEngine?.playTenseRewind?.();
+          else if (step.sfx === 'fakeout') soundEngine?.playTenseFakeout?.();
+          else if (step.sfx === 'heartbeat') soundEngine?.playTenseHeartbeat?.(step.intensity || 0.7);
+        } else if (step.sfx === 'heartbeat' && idx === stepPlan.length - 2) {
+          soundEngine?.playTenseHeartbeat?.(0.95);
+        }
+
+        if (idx === stepPlan.length - 1) {
+          setPrompt(`⚡ TRAVOU NA #${targetCard.numberLabel}!`, true);
+          safeTimeout(() => {
+            revealCardWithTease(targetCard);
+          }, 240);
+        }
+      }, Math.round(elapsed));
+      elapsed += step.delay * scaleErratic;
+    });
+  }
+
+  function runSpotlightDraw(isTense = false) {
     const faceDown = cards.filter((c) => !c.flipped);
     if (faceDown.length === 0) {
       setBusy(false);
+      return;
+    }
+
+    if (isTense && activeItems.length >= 2) {
+      runTenseSpotlightDraw(faceDown);
       return;
     }
 
@@ -445,7 +791,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
       soundEngine?.playCardSpotlight?.();
       setPrompt(`Abrindo carta ${onlyCard.numberLabel}...`);
       safeTimeout(() => {
-        revealCard(onlyCard);
+        revealCard(onlyCard, false);
       }, 360);
       return;
     }
@@ -454,22 +800,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
     const totalHops = Math.min(20, Math.max(14, faceDown.length + 7));
 
     // Build hop sequence ensuring no immediate repeat and landing exactly on targetCard
-    const sequence = [];
-    let lastCard = null;
-    for (let i = 0; i < totalHops - 1; i += 1) {
-      let candidate;
-      let guard = 0;
-      do {
-        candidate = faceDown[pickFairIndex(faceDown.length)];
-        guard += 1;
-      } while (
-        guard < 12 &&
-        (candidate === lastCard || (i === totalHops - 2 && candidate === targetCard))
-      );
-      sequence.push(candidate);
-      lastCard = candidate;
-    }
-    sequence.push(targetCard);
+    const sequence = buildRandomHops(faceDown, totalHops, targetCard);
 
     // Build decelerating schedule (~2.2s total)
     const rawIntervals = [];
@@ -494,7 +825,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
         if (stepIdx === sequence.length - 1) {
           setPrompt(`Carta ${card.numberLabel} selecionada!`);
           safeTimeout(() => {
-            revealCard(card);
+            revealCard(card, false);
           }, 220);
         }
       }, Math.round(elapsed));
@@ -510,6 +841,8 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
       return;
     }
 
+    const isTense = Boolean(store?.getTenseMode?.());
+
     soundEngine?.unlock?.();
     clearAllTimers();
     setBusy(true);
@@ -523,13 +856,13 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
       runShuffleAnimation({
         playAudio: true,
         onComplete: () => {
-          runSpotlightDraw();
+          runSpotlightDraw(isTense);
         },
       });
       return;
     }
 
-    runSpotlightDraw();
+    runSpotlightDraw(isTense);
   }
 
   function handleShuffleRound() {
@@ -570,7 +903,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
 
     const rows = Math.ceil(count / cols);
     const gap = Math.max(10, Math.min(18, Math.round(rect.width * 0.014)));
-    const availH = Math.max(160, rect.height - 16);
+    const availH = Math.max(160, rect.height - 26);
 
     if (count >= 3) {
       const rowH = Math.max(104, Math.floor((availH - gap * (rows - 1)) / rows));
@@ -645,6 +978,7 @@ export function createCardsGame({ container, store, soundEngine, onWinner, onBus
       </div>
     `;
 
+    headerEl = container.querySelector('.cards-header');
     promptTextEl = container.querySelector('.cards-prompt-text');
     poolBadgeEl = container.querySelector('.cards-pool-badge');
     boardEl = container.querySelector('.cards-board');

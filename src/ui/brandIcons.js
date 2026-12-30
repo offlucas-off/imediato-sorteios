@@ -15,6 +15,14 @@ export function brandMarkSvg() {
   `;
 }
 
+export function tenseIconSvg(size = 15) {
+  return `
+    <svg class="ui-icon ui-icon--tense" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polygon points="13 2 4.5 13.5 11.5 13.5 10.5 22 19.5 10.5 12.5 10.5 13 2" fill="currentColor" fill-opacity="0.18" />
+    </svg>
+  `;
+}
+
 export function layerIconSvg(layer, size = 16) {
   if (layer === 'prizes') {
     return `

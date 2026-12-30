@@ -20,13 +20,29 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 10px 16px;
+  min-height: 54px;
   padding: 10px 18px;
   background: var(--petrol-3, #04303B);
   border: 1.5px solid rgba(89, 204, 167, 0.28);
   border-radius: 12px;
   flex-shrink: 0;
+  transition: border-color 0.2s ease;
+}
+
+.cards-header.is-tense-prompt {
+  border-color: rgba(255, 198, 41, 0.72);
+}
+
+.cards-header.is-tense-prompt .cards-prompt-icon {
+  background: rgba(255, 198, 41, 0.16);
+  border-color: var(--amarelo, #FFC629);
+  color: var(--amarelo, #FFC629);
+}
+
+.cards-header.is-tense-prompt .cards-prompt-text {
+  color: var(--amarelo, #FFC629);
 }
 
 .cards-prompt-group {
@@ -71,6 +87,8 @@
   color: var(--brisa, #D8F1EA);
   font-weight: 700;
   font-size: clamp(0.84rem, 1.15vw, 0.96rem);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ---- Mesa / Grade de Cartas ---- */
@@ -81,7 +99,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px 6px;
+  padding: 12px 10px;
   overflow: hidden;
 }
 
@@ -154,6 +172,107 @@
   background-color: #07505A;
   border-color: var(--amarelo, #FFC629);
   box-shadow: 0 0 0 5px rgba(255, 198, 41, 0.28);
+}
+
+/* ---- Estados do Sorteio Tenso (Spotlight & Reveal Tease) ---- */
+.mcard-slot.is-tense-lock {
+  transform: translateY(-6px) scale(1.065);
+  outline: 4px solid var(--amarelo, #FFC629);
+  outline-offset: 3px;
+  z-index: 6;
+  animation: mcardTensePulse 0.34s ease-in-out infinite alternate;
+}
+
+.mcard-slot.is-fakeout-miss {
+  animation: mcardFakeoutShake 0.28s ease-in-out;
+}
+
+.mcard-slot.is-finalist {
+  outline: 3px solid var(--menta, #59CCA7);
+  outline-offset: 2px;
+  z-index: 3;
+}
+
+.mcard-slot.is-finalist.is-spotlight {
+  outline: 4px solid var(--amarelo, #FFC629);
+  outline-offset: 3px;
+  z-index: 6;
+}
+
+.mcard-slot.is-dimmed {
+  opacity: 0.36;
+  transform: scale(0.96);
+}
+
+.mcard-slot.is-dimmed:disabled {
+  opacity: 0.36;
+}
+
+.mcard-slot.is-tense-tremble {
+  outline: 4px solid var(--amarelo, #FFC629);
+  outline-offset: 3px;
+  z-index: 7;
+  animation: mcardTenseTremble 0.16s ease-in-out infinite;
+}
+
+.mcard-slot.is-tense-tremble .mcard-back {
+  background-color: #07505A;
+  border-color: var(--amarelo, #FFC629);
+  box-shadow: 0 0 0 6px rgba(255, 198, 41, 0.34);
+}
+
+.mcard-slot.is-tense-peek-open,
+.mcard-slot.is-tense-peek-snap {
+  transform: translateY(-6px) scale(1.06);
+  outline: 4px solid var(--amarelo, #FFC629);
+  outline-offset: 3px;
+  z-index: 7;
+}
+
+.mcard-slot.is-tense-peek-open .mcard-back,
+.mcard-slot.is-tense-peek-snap .mcard-back {
+  background-color: #07505A;
+  border-color: var(--amarelo, #FFC629);
+  box-shadow: 0 0 0 6px rgba(255, 198, 41, 0.3);
+}
+
+.mcard-slot.is-tense-peek-open .mcard-inner {
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotateY(42deg);
+}
+
+.mcard-slot.is-tense-peek-snap .mcard-inner {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform: rotateY(0deg);
+}
+
+.mcard-slot.is-tense-slow-flip .mcard-inner {
+  transition: transform 0.82s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mcardTensePulse {
+  from {
+    transform: translateY(-5px) scale(1.05);
+    outline-color: #FFC629;
+  }
+  to {
+    transform: translateY(-7px) scale(1.075);
+    outline-color: #FFFFFF;
+  }
+}
+
+@keyframes mcardFakeoutShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px) rotate(-1.5deg); }
+  75% { transform: translateX(6px) rotate(1.5deg); }
+}
+
+@keyframes mcardTenseTremble {
+  0% { transform: translate3d(0, -6px, 0) scale(1.065) rotate(0deg); }
+  25% { transform: translate3d(-2.5px, -7px, 0) scale(1.07) rotate(-1.8deg); }
+  50% { transform: translate3d(2px, -5px, 0) scale(1.065) rotate(1.8deg); }
+  75% { transform: translate3d(-2px, -6px, 0) scale(1.07) rotate(-1.4deg); }
+  100% { transform: translate3d(2.5px, -7px, 0) scale(1.065) rotate(1.4deg); }
 }
 
 .mcard-slot.is-flipped,
@@ -506,6 +625,9 @@
 }
 
 @media (max-width: 780px) {
+  .cards-header {
+    flex-wrap: wrap;
+  }
   .cards-grid[data-cols='4'] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

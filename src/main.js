@@ -10,6 +10,7 @@ import { createCardsGame } from './games/cardsGame.js';
 import { createConfetti } from './ui/confetti.js';
 import {
   brandMarkSvg,
+  tenseIconSvg,
   layerIconSvg,
   gameIconSvg,
   volumeIconSvg,
@@ -180,6 +181,19 @@ function bootstrapApp() {
               <kbd class="kbd-inline layer-shortcut-kbd" title="Alternar camada (Tecla L)">L</kbd>
             </div>
 
+            <button
+              type="button"
+              class="tense-toggle-btn"
+              id="tense-toggle-btn"
+              aria-pressed="false"
+              title="Ativar Sorteio Tenso — suspense extra e reviravoltas (Tecla T)"
+            >
+              <span class="tense-toggle-icon" aria-hidden="true">${tenseIconSvg(15)}</span>
+              <span class="tense-toggle-label" id="tense-toggle-label">Tenso</span>
+              <span class="tense-toggle-state" id="tense-toggle-state" hidden>ON</span>
+              <kbd class="kbd-inline tense-shortcut-kbd">T</kbd>
+            </button>
+
             <div class="recipient-banner" id="recipient-banner" role="status" hidden>
               <span class="recipient-banner-icon" aria-hidden="true">${layerIconSvg('prizes', 15)}</span>
               <span class="recipient-banner-text">
@@ -203,6 +217,7 @@ function bootstrapApp() {
             <div class="shortcut-strip">
               <span class="shortcut-item"><kbd class="kbd-inline">Espaço</kbd> Sortear</span>
               <span class="shortcut-item"><kbd class="kbd-inline">L</kbd> Camada</span>
+              <span class="shortcut-item"><kbd class="kbd-inline">T</kbd> Tenso</span>
               <span class="shortcut-item"><kbd class="kbd-inline">F</kbd> Telão</span>
               <span class="shortcut-item"><kbd class="kbd-inline">M</kbd> Mudo</span>
               <span class="shortcut-item"><kbd class="kbd-inline">1–4</kbd> Jogos</span>
@@ -391,6 +406,10 @@ function bootstrapApp() {
         <div class="winner-top-row">
           <span class="winner-hero-icon" id="winner-modal-icon">${actionIconSvg('trophy')}</span>
           <span class="winner-game-badge" id="winner-modal-badge"></span>
+          <span class="winner-tense-badge" id="winner-tense-badge" hidden>
+            ${tenseIconSvg(14)}
+            <span>Tenso</span>
+          </span>
         </div>
         <p class="winner-recipient-kicker" id="winner-recipient-kicker" hidden></p>
         <h2 class="winner-name" id="winner-modal-name"></h2>
@@ -427,6 +446,9 @@ function bootstrapApp() {
   const stageLayerSwitcher = document.getElementById('stage-layer-switcher');
   const stagePeopleCount = document.getElementById('stage-people-count');
   const stagePrizesCount = document.getElementById('stage-prizes-count');
+  const tenseToggleBtn = document.getElementById('tense-toggle-btn');
+  const tenseToggleLabel = document.getElementById('tense-toggle-label');
+  const tenseToggleState = document.getElementById('tense-toggle-state');
   const recipientBanner = document.getElementById('recipient-banner');
   const recipientBannerName = document.getElementById('recipient-banner-name');
   const clearRecipientBtn = document.getElementById('clear-recipient-btn');
@@ -474,6 +496,7 @@ function bootstrapApp() {
   const winnerCard = document.getElementById('winner-card');
   const winnerModalIcon = document.getElementById('winner-modal-icon');
   const winnerModalBadge = document.getElementById('winner-modal-badge');
+  const winnerTenseBadge = document.getElementById('winner-tense-badge');
   const winnerRecipientKicker = document.getElementById('winner-recipient-kicker');
   const winnerModalName = document.getElementById('winner-modal-name');
   const winnerModalSubinfo = document.getElementById('winner-modal-subinfo');
@@ -578,6 +601,17 @@ function bootstrapApp() {
       recipientBannerName.textContent = state.pendingRecipient;
       recipientBannerName.title = state.pendingRecipient;
     }
+
+    const isTense = Boolean(state.tenseMode);
+    appShell.classList.toggle('is-tense-mode', isTense);
+    tenseToggleBtn.classList.toggle('is-active', isTense);
+    tenseToggleBtn.setAttribute('aria-pressed', isTense ? 'true' : 'false');
+    tenseToggleBtn.disabled = isBusy;
+    tenseToggleLabel.textContent = isTense ? 'Sorteio Tenso' : 'Tenso';
+    tenseToggleState.hidden = !isTense;
+    tenseToggleBtn.title = isTense
+      ? 'Desativar Sorteio Tenso (Tecla T)'
+      : 'Ativar Sorteio Tenso — suspense extra e reviravoltas (Tecla T)';
   }
 
   // Renderização de Controles de Header
@@ -824,6 +858,7 @@ function bootstrapApp() {
     winnerCard.dataset.layer = layer;
     winnerModalIcon.innerHTML = isPrizes ? actionIconSvg('gift-hero') : actionIconSvg('trophy');
     winnerModalBadge.innerHTML = `${gameIconSvg(gameId || store.getState().activeGame)}<span>${escapeHtml(effectiveGameName)} · ${layerTag}</span>`;
+    winnerTenseBadge.hidden = !store.getTenseMode();
 
     if (isPrizes && recipient) {
       winnerRecipientKicker.hidden = false;
@@ -881,6 +916,24 @@ function bootstrapApp() {
     if (pendingItemsSync && activeGameInstance && !isBusy) {
       pendingItemsSync = false;
       activeGameInstance.onItemsChange?.(store.getItems());
+    }
+  }
+
+  // Alternar Modo Sorteio Tenso (Suspense dramático)
+  function handleToggleTenseMode() {
+    if (isBusy || isWinnerOpen) return;
+    ensureAudioUnlocked();
+    const isNowTense = store.toggleTenseMode();
+    if (isNowTense) {
+      if (typeof soundEngine?.playTenseHeartbeat === 'function') {
+        soundEngine.playTenseHeartbeat(0.45);
+      } else {
+        playUiClick();
+      }
+      showToast('Sorteio Tenso ativado — suspense extra!');
+    } else {
+      playUiClick();
+      showToast('Sorteio Tenso desativado');
     }
   }
 
@@ -1123,6 +1176,11 @@ function bootstrapApp() {
     const btn = e.target.closest('.layer-pill-btn');
     if (!btn || btn.disabled) return;
     switchLayer(btn.dataset.layer);
+  });
+
+  tenseToggleBtn.addEventListener('click', () => {
+    if (tenseToggleBtn.disabled) return;
+    handleToggleTenseMode();
   });
 
   sidebarLayerSwitcher.addEventListener('click', (e) => {
@@ -1407,6 +1465,14 @@ function bootstrapApp() {
         e.preventDefault();
         const nextLayer = store.getActiveLayer() === 'people' ? 'prizes' : 'people';
         switchLayer(nextLayer);
+      }
+      return;
+    }
+
+    if (key === 't' || key === 'T') {
+      if (!isBusy && !isWinnerOpen) {
+        e.preventDefault();
+        handleToggleTenseMode();
       }
       return;
     }

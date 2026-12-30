@@ -13,6 +13,16 @@ Arena interativa de sorteios para telão, eventos internos e convenções no est
 3. **Corrida Turbo (`3`)** — Disputa ao vivo em pista com chegada emocionante e vencedor em destaque.
 4. **Cartas Misteriosas (`4`)** — Grade interativa de cartas viráveis com revelação surpresa.
 
+## Modo Sorteio Tenso (`T`)
+
+- Ative ou desative o **Sorteio Tenso** pelo botão dedicado na barra do palco ou pela tecla `T` (disponível tanto no **Modo Operação** quanto no **Modo Telão**).
+- Adiciona suspense aleatório, reviravoltas imprevisíveis e trilhas/SFX procedurais de tensão nos **4 formatos**, mantendo 100% de justiça estatística no sorteio:
+  - **Roleta da Sorte:** desaceleração dramática com câmera lenta no ponteiro, quase-paradas e viradas inesperadas.
+  - **Caça-Níquel:** 3º tambor estendido com *slow-roll*, quase-acertos e batimentos cardíacos procedurais.
+  - **Corrida Turbo:** roteiros aleatórios de prova (*virada milagrosa*, *foto-finish* e *caos na pista*) com alertas ao vivo no palco.
+  - **Cartas Misteriosas:** suspense crescente antes da virada 3D tanto na escolha da plateia quanto no holofote automático.
+- O modal de vencedor sinaliza com o selo discreto **Tenso** quando o sorteio ocorreu nesse modo.
+
 ## Duas Camadas Independentes (Pessoas & Prêmios Corporativos)
 
 - **Pessoas** e **Prêmios Corporativos** possuem listas, contadores, presets e opção de remoção automática independentes, persistidos em `localStorage`.
@@ -30,6 +40,7 @@ Arena interativa de sorteios para telão, eventos internos e convenções no est
 | :---: | :--- |
 | `Espaço` | Iniciar sorteio / próximo sorteio |
 | `L` | Alternar camada (**Pessoas** ↔ **Prêmios**) |
+| `T` | Ativar / desativar **Sorteio Tenso** (suspense e reviravoltas) |
 | `F` | Alternar **Modo Telão** (tela limpa para projeção) |
 | `M` | Silenciar / ativar áudio |
 | `1` – `4` | Alternar entre os 4 formatos de sorteio |

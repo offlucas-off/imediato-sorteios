@@ -76,6 +76,7 @@ export class SoundEngine {
     this._lastSlotTickTime = -1;
     this._lastBoostTime = -1;
     this._lastSpotlightTime = -1;
+    this._lastHeartbeatTime = -1;
     this._spotlightStep = 0;
   }
 
@@ -1496,6 +1497,361 @@ export class SoundEngine {
     env.connect(this._sfxBus);
     osc.start(now);
     osc.stop(now + 0.024);
+  }
+
+  /**
+   * Realistic deep double-thump heartbeat ("tum-tum") for Tense Mode suspense.
+   * Two low sine pulses (~64Hz -> 36Hz) spaced ~145ms apart with warm low-pass body.
+   */
+  playTenseHeartbeat(intensity = 0.6) {
+    try {
+      const ctx = this._ensureReadyForSfx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      if (now - this._lastHeartbeatTime < 0.16) return;
+      this._lastHeartbeatTime = now;
+
+      const level = clamp(intensity, 0.2, 1.0);
+      const baseGain = 0.2 + 0.34 * level;
+
+      const schedulePulse = (startTime, startFreq, endFreq, dur, peakGain, cutoff) => {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(cutoff, startTime);
+        lp.Q.setValueAtTime(1.15, startTime);
+
+        const env = ctx.createGain();
+        env.gain.setValueAtTime(0.0001, startTime);
+        env.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+        env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+        // Fundamental deep chest thump
+        const sub = ctx.createOscillator();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(startFreq, startTime);
+        sub.frequency.exponentialRampToValueAtTime(endFreq, startTime + dur * 0.72);
+
+        // Subtle warm 2nd harmonic so projector/laptop speakers still feel the pulse
+        const body = ctx.createOscillator();
+        body.type = 'triangle';
+        body.frequency.setValueAtTime(startFreq * 2.0, startTime);
+        body.frequency.exponentialRampToValueAtTime(endFreq * 1.85, startTime + dur * 0.65);
+
+        const bodyMix = ctx.createGain();
+        bodyMix.gain.setValueAtTime(0.18, startTime);
+
+        sub.connect(lp);
+        body.connect(bodyMix);
+        bodyMix.connect(lp);
+        lp.connect(env);
+        env.connect(this._sfxBus);
+
+        sub.start(startTime);
+        body.start(startTime);
+        sub.stop(startTime + dur + 0.02);
+        body.stop(startTime + dur + 0.02);
+      };
+
+      // First thump ("tum-")
+      schedulePulse(now, 64, 36, 0.145, baseGain * 0.9, 185);
+      // Second thump ("-tum"), spaced ~145ms apart
+      schedulePulse(now + 0.145, 70, 38, 0.165, baseGain, 210);
+    } catch {
+      // Never throw if audio context is unavailable or restricted
+    }
+  }
+
+  /**
+   * Playful/dramatic "gotcha / twist!" cue when a Tense Mode game fakes out the crowd.
+   * Quick ascending filtered sweep + crisp percussive snap/rim accent.
+   */
+  playTenseFakeout() {
+    try {
+      const ctx = this._ensureReadyForSfx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+
+      // 1. Quick ascending filtered sweep with playful top-end twist
+      const sweepOsc = ctx.createOscillator();
+      sweepOsc.type = 'triangle';
+      sweepOsc.frequency.setValueAtTime(280, now);
+      sweepOsc.frequency.exponentialRampToValueAtTime(920, now + 0.125);
+      sweepOsc.frequency.exponentialRampToValueAtTime(810, now + 0.195);
+
+      const sawOsc = ctx.createOscillator();
+      sawOsc.type = 'sawtooth';
+      sawOsc.frequency.setValueAtTime(280, now);
+      sawOsc.frequency.exponentialRampToValueAtTime(920, now + 0.125);
+      sawOsc.frequency.exponentialRampToValueAtTime(810, now + 0.195);
+      sawOsc.detune.setValueAtTime(6, now);
+
+      const sawMix = ctx.createGain();
+      sawMix.gain.setValueAtTime(0.28, now);
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(560, now);
+      filter.frequency.exponentialRampToValueAtTime(3000, now + 0.13);
+      filter.frequency.exponentialRampToValueAtTime(1400, now + 0.21);
+      filter.Q.setValueAtTime(2.6, now);
+
+      const sweepEnv = ctx.createGain();
+      sweepEnv.gain.setValueAtTime(0.0001, now);
+      sweepEnv.gain.linearRampToValueAtTime(0.22, now + 0.02);
+      sweepEnv.gain.setValueAtTime(0.2, now + 0.12);
+      sweepEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.225);
+
+      sweepOsc.connect(filter);
+      sawOsc.connect(sawMix);
+      sawMix.connect(filter);
+      filter.connect(sweepEnv);
+      sweepEnv.connect(this._sfxBus);
+
+      sweepOsc.start(now);
+      sawOsc.start(now);
+      sweepOsc.stop(now + 0.24);
+      sawOsc.stop(now + 0.24);
+
+      // 2. Crisp percussive rim/snap accent at the twist peak
+      const snapTime = now + 0.115;
+
+      const rim = ctx.createOscillator();
+      rim.type = 'triangle';
+      rim.frequency.setValueAtTime(1520, snapTime);
+      rim.frequency.exponentialRampToValueAtTime(480, snapTime + 0.024);
+
+      const rimEnv = ctx.createGain();
+      rimEnv.gain.setValueAtTime(0.0001, snapTime);
+      rimEnv.gain.linearRampToValueAtTime(0.25, snapTime + 0.002);
+      rimEnv.gain.exponentialRampToValueAtTime(0.0001, snapTime + 0.032);
+
+      rim.connect(rimEnv);
+      rimEnv.connect(this._sfxBus);
+      rim.start(snapTime);
+      rim.stop(snapTime + 0.04);
+
+      if (this._noiseBuffer) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = this._noiseBuffer;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(2500, snapTime);
+        bp.frequency.exponentialRampToValueAtTime(3900, snapTime + 0.032);
+        bp.Q.setValueAtTime(2.3, snapTime);
+
+        const nEnv = ctx.createGain();
+        nEnv.gain.setValueAtTime(0.0001, snapTime);
+        nEnv.gain.linearRampToValueAtTime(0.24, snapTime + 0.002);
+        nEnv.gain.exponentialRampToValueAtTime(0.0001, snapTime + 0.038);
+
+        noise.connect(bp);
+        bp.connect(nEnv);
+        nEnv.connect(this._sfxBus);
+        noise.start(snapTime, Math.random() * 1.5, 0.05);
+      }
+
+      // Playful bright grace ping
+      const ping = ctx.createOscillator();
+      ping.type = 'sine';
+      ping.frequency.setValueAtTime(1174.66, snapTime + 0.005); // D6
+      ping.frequency.exponentialRampToValueAtTime(1318.51, snapTime + 0.035); // E6
+
+      const pingEnv = ctx.createGain();
+      pingEnv.gain.setValueAtTime(0.0001, snapTime + 0.005);
+      pingEnv.gain.linearRampToValueAtTime(0.13, snapTime + 0.012);
+      pingEnv.gain.exponentialRampToValueAtTime(0.0001, snapTime + 0.11);
+
+      ping.connect(pingEnv);
+      pingEnv.connect(this._sfxBus);
+      ping.start(snapTime + 0.005);
+      ping.stop(snapTime + 0.13);
+    } catch {
+      // Never throw if audio context is unavailable or restricted
+    }
+  }
+
+  /**
+   * Smooth rising suspense shimmer/filter sweep over durationSec.
+   * Bandpass noise + soft detuned triangles gliding upward, clean click-free fade-out.
+   */
+  playTenseRiser(durationSec = 1.4) {
+    try {
+      const ctx = this._ensureReadyForSfx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const dur = clamp(durationSec, 0.35, 6.0);
+      const peakTime = now + dur * 0.86;
+      const endTime = now + dur;
+
+      // 1. Rising bandpass-filtered noise shimmer
+      if (this._noiseBuffer) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = this._noiseBuffer;
+        noise.loop = true;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(280, now);
+        bp.frequency.exponentialRampToValueAtTime(2600, peakTime);
+        bp.Q.setValueAtTime(1.6, now);
+        bp.Q.linearRampToValueAtTime(3.2, peakTime);
+
+        const nEnv = ctx.createGain();
+        nEnv.gain.setValueAtTime(0.0001, now);
+        nEnv.gain.linearRampToValueAtTime(0.04, now + Math.min(0.14, dur * 0.18));
+        nEnv.gain.linearRampToValueAtTime(0.15, peakTime);
+        nEnv.gain.exponentialRampToValueAtTime(0.0001, endTime);
+
+        noise.connect(bp);
+        bp.connect(nEnv);
+        nEnv.connect(this._sfxBus);
+
+        noise.start(now, Math.random() * 1.2);
+        noise.stop(endTime + 0.03);
+      }
+
+      // 2. Soft detuned dual-triangle upward glide + subtle fifth shimmer
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(480, now);
+      lp.frequency.exponentialRampToValueAtTime(2200, peakTime);
+      lp.Q.setValueAtTime(1.2, now);
+
+      const synthEnv = ctx.createGain();
+      synthEnv.gain.setValueAtTime(0.0001, now);
+      synthEnv.gain.linearRampToValueAtTime(0.045, now + Math.min(0.16, dur * 0.2));
+      synthEnv.gain.linearRampToValueAtTime(0.15, peakTime);
+      synthEnv.gain.exponentialRampToValueAtTime(0.0001, endTime);
+
+      lp.connect(synthEnv);
+      synthEnv.connect(this._sfxBus);
+
+      const detunes = [-7, 7];
+      for (const cents of detunes) {
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(587.33, peakTime);
+        osc.detune.setValueAtTime(cents, now);
+        osc.connect(lp);
+        osc.start(now);
+        osc.stop(endTime + 0.03);
+      }
+
+      const fifth = ctx.createOscillator();
+      fifth.type = 'sine';
+      fifth.frequency.setValueAtTime(330, now);
+      fifth.frequency.exponentialRampToValueAtTime(880, peakTime);
+
+      const fifthGain = ctx.createGain();
+      fifthGain.gain.setValueAtTime(0.32, now);
+
+      fifth.connect(fifthGain);
+      fifthGain.connect(lp);
+      fifth.start(now);
+      fifth.stop(endTime + 0.03);
+    } catch {
+      // Never throw if audio context is unavailable or restricted
+    }
+  }
+
+  /**
+   * Tactile short mechanical pull-back / surge sound (~220ms)
+   * for roulette reverse/resurge or slot re-spin.
+   */
+  playTenseRewind() {
+    try {
+      const ctx = this._ensureReadyForSfx();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const peakTime = now + 0.135;
+      const endTime = now + 0.22;
+
+      // 1. Reverse-feel pitch glide (220Hz -> 620Hz -> 340Hz)
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(220, now);
+      osc.frequency.exponentialRampToValueAtTime(620, peakTime);
+      osc.frequency.exponentialRampToValueAtTime(340, endTime);
+
+      const saw = ctx.createOscillator();
+      saw.type = 'sawtooth';
+      saw.frequency.setValueAtTime(220, now);
+      saw.frequency.exponentialRampToValueAtTime(620, peakTime);
+      saw.frequency.exponentialRampToValueAtTime(340, endTime);
+
+      const sawMix = ctx.createGain();
+      sawMix.gain.setValueAtTime(0.22, now);
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(620, now);
+      lp.frequency.exponentialRampToValueAtTime(2300, peakTime);
+      lp.frequency.exponentialRampToValueAtTime(920, endTime);
+      lp.Q.setValueAtTime(1.6, now);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(0.23, peakTime);
+      env.gain.exponentialRampToValueAtTime(0.0001, endTime + 0.008);
+
+      osc.connect(lp);
+      saw.connect(sawMix);
+      sawMix.connect(lp);
+      lp.connect(env);
+      env.connect(this._sfxBus);
+
+      osc.start(now);
+      saw.start(now);
+      osc.stop(endTime + 0.02);
+      saw.stop(endTime + 0.02);
+
+      // 2. Subtle reverse air whoosh
+      if (this._noiseBuffer) {
+        const noise = ctx.createBufferSource();
+        noise.buffer = this._noiseBuffer;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(480, now);
+        bp.frequency.exponentialRampToValueAtTime(2700, peakTime);
+        bp.frequency.exponentialRampToValueAtTime(1050, endTime);
+        bp.Q.setValueAtTime(1.8, now);
+
+        const nEnv = ctx.createGain();
+        nEnv.gain.setValueAtTime(0.0001, now);
+        nEnv.gain.linearRampToValueAtTime(0.15, peakTime);
+        nEnv.gain.exponentialRampToValueAtTime(0.0001, endTime + 0.006);
+
+        noise.connect(bp);
+        bp.connect(nEnv);
+        nEnv.connect(this._sfxBus);
+        noise.start(now, Math.random() * 1.4, 0.25);
+      }
+
+      // 3. Subtle mechanical spring catch click at the peak
+      const catchOsc = ctx.createOscillator();
+      catchOsc.type = 'triangle';
+      catchOsc.frequency.setValueAtTime(980, peakTime);
+      catchOsc.frequency.exponentialRampToValueAtTime(300, peakTime + 0.018);
+
+      const catchEnv = ctx.createGain();
+      catchEnv.gain.setValueAtTime(0.0001, peakTime);
+      catchEnv.gain.linearRampToValueAtTime(0.12, peakTime + 0.002);
+      catchEnv.gain.exponentialRampToValueAtTime(0.0001, peakTime + 0.022);
+
+      catchOsc.connect(catchEnv);
+      catchEnv.connect(this._sfxBus);
+      catchOsc.start(peakTime);
+      catchOsc.stop(peakTime + 0.03);
+    } catch {
+      // Never throw if audio context is unavailable or restricted
+    }
   }
 }
 

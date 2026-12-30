@@ -98,6 +98,62 @@ function easeOutWheelDeriv(u) {
   return 4.25 * Math.pow(inv, 3.25);
 }
 
+function easeOutPow(u, power) {
+  const inv = Math.max(0, 1 - u);
+  return 1 - Math.pow(inv, power);
+}
+
+function easeInOutSine(u) {
+  return 0.5 * (1 - Math.cos(Math.PI * u));
+}
+
+// Smooth C1 monotonic surge-and-crawl curve: zero vel at u=0 and u=1, punchy peak near u=1/(p+1)
+function easeKickCrawl(u, p = 3.8) {
+  const w = Math.max(0, 1 - u);
+  const raw = (1 - Math.pow(w, p + 1)) / (p + 1) - (1 - Math.pow(w, p + 2)) / (p + 2);
+  return raw * (p + 1) * (p + 2);
+}
+
+// Builds a strictly monotonic [0..1] -> [0..1] slow-crawl easing table with random speed ripples
+function createRippleCrawlEase(rippleFreq, ripplePhase, rippleAmp) {
+  const steps = 128;
+  const cdf = new Float64Array(steps + 1);
+  cdf[0] = 0;
+  let sum = 0;
+  for (let i = 1; i <= steps; i++) {
+    const u = (i - 0.5) / steps;
+    const baseVel = 0.16 + 0.84 * Math.pow(1 - u, 1.45);
+    const wave = 1 + rippleAmp * Math.sin(u * rippleFreq * TWO_PI + ripplePhase);
+    sum += Math.max(0.06, baseVel * wave);
+    cdf[i] = sum;
+  }
+  const invTotal = 1 / sum;
+  for (let i = 1; i <= steps; i++) {
+    cdf[i] *= invTotal;
+  }
+  cdf[steps] = 1;
+
+  return (u) => {
+    if (u <= 0) return 0;
+    if (u >= 1) return 1;
+    const scaled = u * steps;
+    const idx = Math.min(steps - 1, Math.floor(scaled));
+    const frac = scaled - idx;
+    return cdf[idx] + (cdf[idx + 1] - cdf[idx]) * frac;
+  };
+}
+
+function nudgeAngleIntoSliceInterior(angle, sliceArc) {
+  const rel = normalizeAngle(POINTER_ANGLE - angle);
+  const idx = Math.floor(rel / sliceArc);
+  const frac = (rel - idx * sliceArc) / sliceArc;
+  const safe = 0.22;
+  if (frac >= safe && frac <= 1 - safe) return angle;
+  const targetFrac = frac < safe ? safe + 0.06 : 1 - safe - 0.06;
+  const diffRel = (targetFrac - frac) * sliceArc;
+  return angle - diffRel;
+}
+
 function getSliceIndexAtPointer(wheelAngle, count) {
   if (count <= 0) return -1;
   if (count === 1) return 0;
@@ -168,8 +224,10 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
   let spinElapsed = 0;
   let spinMaxVelocity = 30;
   let lastSliceIndex = -1;
+  let lastUnwrappedPegBucket = 0;
   let winningHighlightIndex = -1;
   let isWinnerFlash = false;
+  let activeTenseSpin = null;
 
   // Hooke spring-damper state for 12-o'clock flapper
   let flapperAngle = 0;
@@ -213,19 +271,22 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
     if (items.length <= 0) {
       wheelAngle = 0;
       lastSliceIndex = -1;
+      lastUnwrappedPegBucket = 0;
       return;
     }
     const sliceArc = TWO_PI / items.length;
     // Center slice 0 cleanly under 12 o'clock at rest
     wheelAngle = normalizeAngle(POINTER_ANGLE - sliceArc * 0.5);
     lastSliceIndex = getSliceIndexAtPointer(wheelAngle, items.length);
+    const pegCount = items.length === 1 ? 8 : items.length;
+    lastUnwrappedPegBucket = Math.floor((POINTER_ANGLE - wheelAngle) / (TWO_PI / pegCount));
   }
 
   function isPrizesLayer() {
     return typeof store?.getActiveLayer === 'function' && store.getActiveLayer() === 'prizes';
   }
 
-  function updateTicker(sliceIdx, mode = 'idle') {
+  function updateTicker(sliceIdx, mode = 'idle', customTag = null) {
     if (!tickerEl) return;
     tickerEl.dataset.state = mode;
 
@@ -243,7 +304,9 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
     tickerSwatchEl.style.background = color;
     tickerTextEl.textContent = label;
 
-    if (mode === 'winner') {
+    if (customTag) {
+      tickerTagEl.textContent = customTag;
+    } else if (mode === 'winner') {
       tickerTagEl.textContent = 'SORTEADO';
     } else if (mode === 'spinning') {
       tickerTagEl.textContent = 'PASSANDO';
@@ -363,21 +426,33 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
 
     const bezelMidR = (outerRadius + wheelRadius) * 0.5;
 
-    // 1. Outer Dark-Navy Bezel Ring (#001F40) bordered in #59CCA7
+    // 1. Outer Dark-Navy Bezel Ring (#001F40) bordered in #59CCA7 (pulses coral/gold in Tense cliffhangers)
+    const tenseVisualState = activeTenseSpin ? activeTenseSpin.tickerState : '';
+    const isTenseHot = tenseVisualState === 'tense-hold' || tenseVisualState === 'tense-twist';
+    const isTenseCrawl = tenseVisualState === 'tense-crawl';
+
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, outerRadius, 0, TWO_PI);
     ctx.fillStyle = '#001F40';
     ctx.fill();
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = isWinnerFlash ? '#FFC629' : '#59CCA7';
+    ctx.lineWidth = isTenseHot ? 4.5 : 3.5;
+    if (isWinnerFlash) {
+      ctx.strokeStyle = '#FFC629';
+    } else if (isTenseHot) {
+      ctx.strokeStyle = Math.floor(nowSec * 9) % 2 === 0 ? '#FF7A45' : '#FFC629';
+    } else if (isTenseCrawl) {
+      ctx.strokeStyle = '#FFC629';
+    } else {
+      ctx.strokeStyle = '#59CCA7';
+    }
     ctx.stroke();
 
     // Subtle inner rim ring separating bezel and wheel face
     ctx.beginPath();
     ctx.arc(cx, cy, wheelRadius + 3.5, 0, TWO_PI);
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#07505A';
+    ctx.strokeStyle = isTenseHot ? '#FF7A45' : '#07505A';
     ctx.stroke();
     ctx.restore();
 
@@ -393,8 +468,11 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
       if (isWinnerFlash) {
         const flashPhase = Math.floor(nowSec * 12) % 2;
         lit = (b + flashPhase) % 2 === 0 ? 1 : 0.25;
+      } else if (isTenseHot) {
+        const tensePhase = Math.floor(nowSec * 10) % 2;
+        lit = (b + tensePhase) % 2 === 0 ? 1 : 0.28;
       } else if (isSpinning) {
-        const chasePos = bulbPhase % BULB_COUNT;
+        const chasePos = ((bulbPhase % BULB_COUNT) + BULB_COUNT) % BULB_COUNT;
         const dist = Math.min(
           Math.abs(b - chasePos),
           BULB_COUNT - Math.abs(b - chasePos)
@@ -413,16 +491,22 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
       // Bulb body
       ctx.beginPath();
       ctx.arc(bx, by, bulbR, 0, TWO_PI);
-      ctx.fillStyle = isGold
-        ? `rgba(255, 198, 41, ${0.32 + lit * 0.68})`
-        : `rgba(89, 204, 167, ${0.3 + lit * 0.7})`;
+      if (isTenseHot) {
+        ctx.fillStyle = isGold
+          ? `rgba(255, 198, 41, ${0.35 + lit * 0.65})`
+          : `rgba(255, 122, 69, ${0.35 + lit * 0.65})`;
+      } else {
+        ctx.fillStyle = isGold
+          ? `rgba(255, 198, 41, ${0.32 + lit * 0.68})`
+          : `rgba(89, 204, 167, ${0.3 + lit * 0.7})`;
+      }
       ctx.fill();
 
       // Crisp inner filament highlight when bright
       if (lit > 0.68) {
         ctx.beginPath();
         ctx.arc(bx, by, bulbR * 0.46, 0, TWO_PI);
-        ctx.fillStyle = isGold ? '#FFF8D6' : '#D8F1EA';
+        ctx.fillStyle = isGold ? '#FFF8D6' : isTenseHot ? '#FFE4D6' : '#D8F1EA';
         ctx.fill();
       }
     }
@@ -641,14 +725,418 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
       flapperVel += acc * subDt;
       flapperAngle += flapperVel * subDt;
 
-      // Physical stops so flapper never flips upside down
+      // Physical stops so flapper never flips upside down (symmetric for reverse roll!)
       if (flapperAngle < -0.82) {
         flapperAngle = -0.82;
         if (flapperVel < 0) flapperVel *= -0.25;
-      } else if (flapperAngle > 0.34) {
-        flapperAngle = 0.34;
+      } else if (flapperAngle > 0.76) {
+        flapperAngle = 0.76;
         if (flapperVel > 0) flapperVel *= -0.25;
       }
+    }
+  }
+
+  function buildTenseSpinPlan(startAngle, targetIndex, n) {
+    const sliceArc = TWO_PI / n;
+    const marginFrac = Math.min(0.32, Math.max(0.16, 0.022 / Math.max(0.05, sliceArc)));
+    const pattern = pickFairIndex(4);
+
+    // Scenario 1 ("Na Trave") places the final settle slightly closer to the crossed peg
+    // so the pendulum rollback feels razor-thin while staying strictly inside targetIndex.
+    let innerFrac;
+    if (pattern === 1) {
+      const lo = Math.max(marginFrac, 0.22);
+      const hi = Math.max(lo + 0.04, Math.min(0.45, 1 - marginFrac));
+      innerFrac = lo + secureRandomFloat() * (hi - lo);
+    } else {
+      innerFrac = marginFrac + secureRandomFloat() * (1 - 2 * marginFrac);
+    }
+
+    const targetMod = normalizeAngle(POINTER_ANGLE - (targetIndex + innerFrac) * sliceArc);
+    const currentMod = normalizeAngle(startAngle);
+    const deltaToTarget = normalizeAngle(targetMod - currentMod);
+
+    const segments = [];
+    let finalAngle = startAngle;
+
+    if (pattern === 0) {
+      // 1. Falsa Parada + Arrancada Surpresa ("Quase parou... e puxou!")
+      const fullTurns = 8 + Math.floor(secureRandomFloat() * 3); // 8..10 turns
+      finalAngle = startAngle + fullTurns * TWO_PI + deltaToTarget;
+
+      const surgeRad = (1.2 + secureRandomFloat() * 1.0) * TWO_PI; // 1.2..2.2 rotations
+      const stallAngle = nudgeAngleIntoSliceInterior(finalAngle - surgeRad, sliceArc);
+      const holdCreepAngle = stallAngle + Math.min(0.02 * sliceArc, 0.008);
+
+      const dur0 = 3.45 + secureRandomFloat() * 0.55; // 3.45..4.00s
+      const dur1 = 0.58 + secureRandomFloat() * 0.26; // 0.58..0.84s
+      const dur2 = 3.85 + secureRandomFloat() * 0.8; // 3.85..4.65s
+
+      let t = 0;
+      segments.push({
+        startT: t,
+        endT: (t += dur0),
+        startAngle,
+        endAngle: stallAngle,
+        ease: (u) => easeOutPow(u, 4.1),
+        tag: 'PASSANDO',
+        state: 'spinning',
+        lateU: 0.72,
+        lateTag: '⚡ QUASE...',
+        lateState: 'tense-crawl',
+        lateHeartbeat: { interval: 0.42, minInt: 0.45, maxInt: 0.7 },
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur1),
+        startAngle: stallAngle,
+        endAngle: holdCreepAngle,
+        ease: easeInOutSine,
+        tag: '⚡ QUASE...',
+        state: 'tense-hold',
+        tremble: 0.55,
+        heartbeat: { interval: 0.34, minInt: 0.72, maxInt: 0.9 },
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur2),
+        startAngle: holdCreepAngle,
+        endAngle: finalAngle,
+        ease: (u) => easeKickCrawl(u, 4.2),
+        tag: '⚡ OPA! QUASE PAROU...',
+        state: 'tense-twist',
+        onEnter: () => {
+          soundEngine?.playTenseFakeout?.();
+          soundEngine?.playTenseRewind?.();
+          soundEngine?.playTenseRiser?.(Math.min(2.4, dur2 * 0.55));
+        },
+        lateU: 0.48,
+        lateTag: '⚡ AGORA VAI!',
+        lateState: 'tense-crawl',
+        lateHeartbeat: { interval: 0.36, minInt: 0.65, maxInt: 1.0 },
+      });
+    } else if (pattern === 1) {
+      // 2. Efeito Pêndulo / Recuo na Trave ("Voltou um pouquinho!")
+      const fullTurns = 7 + Math.floor(secureRandomFloat() * 3); // 7..9 turns
+      finalAngle = startAngle + fullTurns * TWO_PI + deltaToTarget;
+
+      // Cross just past the boundary peg into decoy slice (targetIndex - 1 + n) % n
+      const overshootFrac = 0.13 + secureRandomFloat() * 0.14; // 13%..27% of slice past peg
+      const peakAngle = finalAngle + (innerFrac + overshootFrac) * sliceArc;
+      const wobbleAmp = Math.min(0.008 * sliceArc, overshootFrac * 0.08 * sliceArc);
+
+      const dur0 = 5.55 + secureRandomFloat() * 0.9; // 5.55..6.45s
+      const dur1 = 0.48 + secureRandomFloat() * 0.17; // 0.48..0.65s
+      const dur2 = 1.55 + secureRandomFloat() * 0.5; // 1.55..2.05s
+
+      let t = 0;
+      segments.push({
+        startT: t,
+        endT: (t += dur0),
+        startAngle,
+        endAngle: peakAngle,
+        ease: (u) => easeOutPow(u, 4.4),
+        tag: 'PASSANDO',
+        state: 'spinning',
+        lateU: 0.72,
+        lateTag: '⚡ QUASE...',
+        lateState: 'tense-crawl',
+        lateHeartbeat: { interval: 0.42, minInt: 0.5, maxInt: 0.85 },
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur1),
+        startAngle: peakAngle,
+        endAngle: peakAngle,
+        ease: () => 0,
+        customAngle: (u) => peakAngle + Math.sin(u * Math.PI * 3) * wobbleAmp,
+        tag: '⚡ NA TRAVE!',
+        state: 'tense-hold',
+        tremble: 1.0,
+        heartbeat: { interval: 0.28, minInt: 0.88, maxInt: 1.0 },
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur2),
+        startAngle: peakAngle,
+        endAngle: finalAngle,
+        ease: easeInOutSine,
+        tag: '⚡ VOLTOU!',
+        state: 'tense-twist',
+        reverseCrossTag: '⚡ VIROU!',
+        onEnter: () => {
+          soundEngine?.playTenseRewind?.();
+          soundEngine?.playTenseFakeout?.();
+        },
+      });
+    } else if (pattern === 2) {
+      // 3. Duplo Drible ("Para... vai... para... vai!")
+      const creepSlices = 1 + Math.floor(secureRandomFloat() * 3); // 1..3 slices
+      const kickSlices = 3 + Math.floor(secureRandomFloat() * 4); // 3..6 slices
+      const minTurnsForSlices = Math.ceil((creepSlices + kickSlices) / n) + 4;
+      const fullTurns = Math.max(7, minTurnsForSlices) + Math.floor(secureRandomFloat() * 2);
+      finalAngle = startAngle + fullTurns * TWO_PI + deltaToTarget;
+
+      let decoy2Angle = nudgeAngleIntoSliceInterior(finalAngle - creepSlices * sliceArc, sliceArc);
+      if (finalAngle - decoy2Angle < 0.6 * sliceArc) {
+        decoy2Angle = finalAngle - (creepSlices + 0.25) * sliceArc;
+        decoy2Angle = nudgeAngleIntoSliceInterior(decoy2Angle, sliceArc);
+      }
+      const decoy2HoldEnd = decoy2Angle + Math.min(0.015 * sliceArc, 0.006);
+
+      let decoy1Angle = nudgeAngleIntoSliceInterior(decoy2Angle - kickSlices * sliceArc, sliceArc);
+      if (decoy2Angle - decoy1Angle < 2.2 * sliceArc) {
+        decoy1Angle = decoy2Angle - kickSlices * sliceArc;
+      }
+      const decoy1HoldEnd = decoy1Angle + Math.min(0.015 * sliceArc, 0.006);
+
+      const dur0 = 3.25 + secureRandomFloat() * 0.5; // 3.25..3.75s
+      const dur1 = 0.48 + secureRandomFloat() * 0.18; // 0.48..0.66s
+      const dur2 = 1.75 + secureRandomFloat() * 0.45; // 1.75..2.20s
+      const dur3 = 0.52 + secureRandomFloat() * 0.2; // 0.52..0.72s
+      const dur4 = 2.05 + secureRandomFloat() * 0.55; // 2.05..2.60s
+
+      let t = 0;
+      segments.push({
+        startT: t,
+        endT: (t += dur0),
+        startAngle,
+        endAngle: decoy1Angle,
+        ease: (u) => easeOutPow(u, 4.1),
+        tag: 'PASSANDO',
+        state: 'spinning',
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur1),
+        startAngle: decoy1Angle,
+        endAngle: decoy1HoldEnd,
+        ease: easeInOutSine,
+        tag: '⚡ SERÁ?!',
+        state: 'tense-hold',
+        tremble: 0.65,
+        heartbeat: { interval: 0.34, minInt: 0.65, maxInt: 0.78 },
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur2),
+        startAngle: decoy1HoldEnd,
+        endAngle: decoy2Angle,
+        ease: (u) => easeKickCrawl(u, 2.8),
+        tag: '⚡ OPA! FOI MAIS!',
+        state: 'tense-twist',
+        onEnter: () => {
+          soundEngine?.playTenseFakeout?.();
+        },
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur3),
+        startAngle: decoy2Angle,
+        endAngle: decoy2HoldEnd,
+        ease: easeInOutSine,
+        tag: '⚡ ESPERA...',
+        state: 'tense-hold',
+        tremble: 0.85,
+        heartbeat: { interval: 0.3, minInt: 0.82, maxInt: 0.95 },
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur4),
+        startAngle: decoy2HoldEnd,
+        endAngle: finalAngle,
+        ease: (u) => easeKickCrawl(u, 2.3),
+        tag: '⚡ SEGURA...',
+        state: 'tense-crawl',
+        onEnter: () => {
+          soundEngine?.playTenseRiser?.(Math.min(2.2, dur4 * 0.85));
+        },
+        heartbeat: { interval: 0.36, minInt: 0.8, maxInt: 1.0 },
+      });
+    } else {
+      // 4. Câmera Lenta Agonizante ("Suspense Infinito")
+      const crawlSlices = 5 + Math.floor(secureRandomFloat() * 3); // 5..7 slices
+      const minTurnsForSlices = Math.ceil(crawlSlices / n) + 4;
+      const fullTurns = Math.max(6, minTurnsForSlices) + Math.floor(secureRandomFloat() * 2);
+      finalAngle = startAngle + fullTurns * TWO_PI + deltaToTarget;
+
+      const crawlStartAngle = finalAngle - crawlSlices * sliceArc;
+      const rippleFreq = 3.2 + secureRandomFloat() * 2.4;
+      const ripplePhase = secureRandomFloat() * TWO_PI;
+      const rippleAmp = 0.34 + secureRandomFloat() * 0.14;
+      const rippleEase = createRippleCrawlEase(rippleFreq, ripplePhase, rippleAmp);
+
+      const dur0 = 2.85 + secureRandomFloat() * 0.45; // 2.85..3.30s
+      const dur1 = 5.05 + secureRandomFloat() * 1.35; // 5.05..6.40s
+
+      let t = 0;
+      segments.push({
+        startT: t,
+        endT: (t += dur0),
+        startAngle,
+        endAngle: crawlStartAngle,
+        ease: (u) => easeOutPow(u, 3.2),
+        tag: 'PASSANDO',
+        state: 'spinning',
+      });
+
+      segments.push({
+        startT: t,
+        endT: (t += dur1),
+        startAngle: crawlStartAngle,
+        endAngle: finalAngle,
+        ease: rippleEase,
+        tag: '⚡ CÂMERA LENTA...',
+        state: 'tense-crawl',
+        onEnter: () => {
+          soundEngine?.playTenseRiser?.(dur1 * 0.82);
+        },
+        lateU: 0.62,
+        lateTag: '⚡ QUASE LÁ...',
+        lateState: 'tense-crawl',
+        heartbeat: { interval: 0.52, endInterval: 0.28, minInt: 0.45, maxInt: 1.0 },
+      });
+    }
+
+    const totalDuration = segments[segments.length - 1].endT;
+    return {
+      pattern,
+      segments,
+      totalDuration,
+      finalAngle,
+      currentSegIdx: -1,
+      lastHeartbeatT: -10,
+      tickerTag: 'PASSANDO',
+      tickerState: 'spinning',
+      reverseCrossed: false,
+    };
+  }
+
+  function stepTenseSpin(dt, nowSec) {
+    const plan = activeTenseSpin;
+    const prevAngle = wheelAngle;
+    spinElapsed += dt;
+    const clampedT = Math.min(plan.totalDuration, spinElapsed);
+
+    // Locate active segment
+    let segIdx = plan.segments.length - 1;
+    for (let i = 0; i < plan.segments.length; i++) {
+      if (clampedT <= plan.segments[i].endT || i === plan.segments.length - 1) {
+        segIdx = i;
+        break;
+      }
+    }
+    const seg = plan.segments[segIdx];
+    const segDur = Math.max(0.001, seg.endT - seg.startT);
+    const u = Math.max(0, Math.min(1, (clampedT - seg.startT) / segDur));
+
+    // Fire segment entry hooks cleanly (handling skipped micro-segments if any)
+    if (segIdx !== plan.currentSegIdx) {
+      for (let k = plan.currentSegIdx + 1; k <= segIdx; k++) {
+        plan.segments[k].onEnter?.();
+      }
+      plan.currentSegIdx = segIdx;
+      plan.tickerTag = seg.tag || 'PASSANDO';
+      plan.tickerState = seg.state || 'spinning';
+      const curSlice = getSliceIndexAtPointer(wheelAngle, items.length);
+      updateTicker(curSlice, plan.tickerState, plan.tickerTag);
+    }
+
+    // Late-segment tag/state escalation
+    if (seg.lateU !== undefined && u >= seg.lateU) {
+      const desiredTag = seg.lateTag || plan.tickerTag;
+      const desiredState = seg.lateState || plan.tickerState;
+      if (desiredTag !== plan.tickerTag || desiredState !== plan.tickerState) {
+        plan.tickerTag = desiredTag;
+        plan.tickerState = desiredState;
+        const curSlice = getSliceIndexAtPointer(wheelAngle, items.length);
+        updateTicker(curSlice, plan.tickerState, plan.tickerTag);
+      }
+    }
+
+    // Evaluate exact wheel angle
+    if (clampedT >= plan.totalDuration) {
+      wheelAngle = plan.finalAngle;
+    } else if (typeof seg.customAngle === 'function') {
+      wheelAngle = seg.customAngle(u);
+    } else {
+      wheelAngle = seg.startAngle + (seg.endAngle - seg.startAngle) * seg.ease(u);
+    }
+
+    // Heartbeat pulses during suspenseful holds & crawls
+    const hb =
+      seg.heartbeat || (seg.lateU !== undefined && u >= seg.lateU ? seg.lateHeartbeat : null);
+    if (hb) {
+      const hbProgress =
+        seg.lateU !== undefined && !seg.heartbeat
+          ? Math.max(0, Math.min(1, (u - seg.lateU) / Math.max(0.01, 1 - seg.lateU)))
+          : u;
+      const interval =
+        hb.endInterval !== undefined
+          ? hb.interval + (hb.endInterval - hb.interval) * hbProgress
+          : hb.interval;
+      if (spinElapsed - plan.lastHeartbeatT >= interval) {
+        plan.lastHeartbeatT = spinElapsed;
+        const intensity = hb.minInt + (hb.maxInt - hb.minInt) * hbProgress;
+        soundEngine?.playTenseHeartbeat?.(Math.min(1, Math.max(0.15, intensity)));
+      }
+    }
+
+    // Subtle physical flapper tremble during cliffhanger hangs ("Na Trave!", "Será?!")
+    if (seg.tremble) {
+      flapperVel += Math.sin(nowSec * 52) * 14 * seg.tremble * dt;
+    }
+
+    const angularVelocity = (wheelAngle - prevAngle) / Math.max(0.001, dt);
+    const speedRatio = Math.min(1, Math.abs(angularVelocity) / Math.max(1, spinMaxVelocity));
+
+    // Bulb chase follows direction of rotation
+    const dirSign = angularVelocity < -0.02 ? -1 : 1;
+    bulbPhase += dirSign * dt * (4 + speedRatio * 26);
+
+    // Exact bidirectional peg boundary detection
+    const n = items.length;
+    const pegArc = TWO_PI / n;
+    const unwrappedBucket = Math.floor((POINTER_ANGLE - wheelAngle) / pegArc);
+    const currentSlice = getSliceIndexAtPointer(wheelAngle, n);
+
+    if (unwrappedBucket !== lastUnwrappedPegBucket) {
+      const movedBackward = unwrappedBucket > lastUnwrappedPegBucket;
+      lastUnwrappedPegBucket = unwrappedBucket;
+      lastSliceIndex = currentSlice;
+
+      // Audio tick synced on both forward AND reverse peg crossings!
+      soundEngine?.playPegTick?.(Math.max(0.14, speedRatio));
+
+      // Flapper kicks right (negative angle) on forward spin, left (positive angle) on reverse roll
+      const kickVel = 10 + speedRatio * 22;
+      if (movedBackward) {
+        flapperVel = Math.min(26, flapperVel + kickVel * 0.9);
+        flapperAngle = Math.max(flapperAngle, 0.1 + speedRatio * 0.22);
+        if (seg.reverseCrossTag && !plan.reverseCrossed) {
+          plan.reverseCrossed = true;
+          plan.tickerTag = seg.reverseCrossTag;
+        }
+      } else {
+        flapperVel = Math.max(-28, flapperVel - kickVel);
+        flapperAngle = Math.min(flapperAngle, -0.1 - speedRatio * 0.24);
+      }
+
+      updateTicker(currentSlice, plan.tickerState, plan.tickerTag);
+      pulseTickerPop();
+    }
+
+    if (spinElapsed >= plan.totalDuration) {
+      wheelAngle = plan.finalAngle;
+      finishSpin();
     }
   }
 
@@ -660,40 +1148,46 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
     const dt = Math.min(Math.max(rawDt, 0.001), 0.04);
 
     if (isSpinning) {
-      spinElapsed += dt;
-      const u = Math.min(1, spinElapsed / spinDuration);
-      wheelAngle = spinStartAngle + spinTotalDelta * easeOutWheel(u);
+      if (activeTenseSpin) {
+        stepTenseSpin(dt, timestamp / 1000);
+      } else {
+        spinElapsed += dt;
+        const u = Math.min(1, spinElapsed / spinDuration);
+        wheelAngle = spinStartAngle + spinTotalDelta * easeOutWheel(u);
 
-      const angularVelocity = (spinTotalDelta / spinDuration) * easeOutWheelDeriv(u);
-      const speedRatio = Math.min(1, Math.max(0, angularVelocity / Math.max(1, spinMaxVelocity)));
+        const angularVelocity = (spinTotalDelta / spinDuration) * easeOutWheelDeriv(u);
+        const speedRatio = Math.min(1, Math.max(0, angularVelocity / Math.max(1, spinMaxVelocity)));
 
-      bulbPhase += dt * (4 + speedRatio * 26);
+        bulbPhase += dt * (4 + speedRatio * 26);
 
-      // Compute exact slice currently under 12-o'clock pointer
-      const n = items.length;
-      const pegCount = n === 1 ? 8 : n;
-      const currentPegBucket = getSliceIndexAtPointer(wheelAngle, pegCount);
-      const currentSlice = getSliceIndexAtPointer(wheelAngle, n);
+        // Compute exact slice currently under 12-o'clock pointer
+        const n = items.length;
+        const pegCount = n === 1 ? 8 : n;
+        const pegArc = TWO_PI / pegCount;
+        const unwrappedBucket = Math.floor((POINTER_ANGLE - wheelAngle) / pegArc);
+        const currentSlice = getSliceIndexAtPointer(wheelAngle, n);
 
-      if (currentPegBucket !== lastSliceIndex) {
-        lastSliceIndex = currentPegBucket;
+        if (unwrappedBucket !== lastUnwrappedPegBucket) {
+          lastUnwrappedPegBucket = unwrappedBucket;
+          lastSliceIndex = currentSlice;
 
-        // Synced peg tick audio + realistic Hooke deflection kick
-        soundEngine?.playPegTick?.(speedRatio);
+          // Synced peg tick audio + realistic Hooke deflection kick
+          soundEngine?.playPegTick?.(speedRatio);
 
-        // Peg moving clockwise pushes downward flapper tip to the right => negative angle in Canvas 2D
-        const kickVel = 10 + speedRatio * 22;
-        flapperVel = Math.max(-28, flapperVel - kickVel);
-        flapperAngle = Math.min(flapperAngle, -0.1 - speedRatio * 0.24);
+          // Peg moving clockwise pushes downward flapper tip to the right => negative angle in Canvas 2D
+          const kickVel = 10 + speedRatio * 22;
+          flapperVel = Math.max(-28, flapperVel - kickVel);
+          flapperAngle = Math.min(flapperAngle, -0.1 - speedRatio * 0.24);
 
-        if (n > 1) {
-          updateTicker(currentSlice, 'spinning');
-          pulseTickerPop();
+          if (n > 1) {
+            updateTicker(currentSlice, 'spinning');
+            pulseTickerPop();
+          }
         }
-      }
 
-      if (u >= 1) {
-        finishSpin();
+        if (u >= 1) {
+          finishSpin();
+        }
       }
     }
 
@@ -705,6 +1199,7 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
 
   function finishSpin() {
     isSpinning = false;
+    activeTenseSpin = null;
     const n = items.length;
     // Winner derived directly from the exact slice under 12-o'clock pointer => ZERO mismatch
     const winnerIndex = getSliceIndexAtPointer(wheelAngle, n);
@@ -745,6 +1240,8 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
     if (!mounted || isSpinning || isWinnerFlash) return;
     if (items.length === 0) return;
 
+    const isTense = Boolean(store?.getTenseMode?.());
+
     soundEngine?.unlock?.();
     soundEngine?.playSpinStart?.();
 
@@ -752,6 +1249,7 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
     isSpinning = true;
     isWinnerFlash = false;
     winningHighlightIndex = -1;
+    activeTenseSpin = null;
     onBusyChange?.(true);
     updateControlsUI();
 
@@ -763,14 +1261,27 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
       spinElapsed = 0;
       spinMaxVelocity = (spinTotalDelta / spinDuration) * 4.25;
       lastSliceIndex = getSliceIndexAtPointer(wheelAngle, 8);
+      lastUnwrappedPegBucket = Math.floor((POINTER_ANGLE - wheelAngle) / (TWO_PI / 8));
       updateTicker(0, 'spinning');
       return;
     }
 
-    // Fair uniform winner selection via crypto.getRandomValues
+    // Fair uniform winner selection via crypto.getRandomValues (1/N exact in normal & tense modes)
     const targetIndex = pickFairIndex(n);
     const sliceArc = TWO_PI / n;
+    lastSliceIndex = getSliceIndexAtPointer(wheelAngle, n);
+    lastUnwrappedPegBucket = Math.floor((POINTER_ANGLE - wheelAngle) / sliceArc);
 
+    if (isTense) {
+      spinStartAngle = wheelAngle;
+      spinElapsed = 0;
+      spinMaxVelocity = 34;
+      activeTenseSpin = buildTenseSpinPlan(wheelAngle, targetIndex, n);
+      updateTicker(lastSliceIndex, 'spinning', 'PASSANDO');
+      return;
+    }
+
+    // Normal mode: 100% original crisp spin physics
     // Anti-boundary-tie guard: stop strictly within safe interior [16%..84%] of the winning slice
     const marginFrac = Math.min(0.32, Math.max(0.16, 0.022 / Math.max(0.05, sliceArc)));
     const innerFrac = marginFrac + secureRandomFloat() * (1 - 2 * marginFrac);
@@ -786,7 +1297,6 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
     spinDuration = 5.6 + secureRandomFloat() * 1.25; // 5.6s – 6.85s
     spinElapsed = 0;
     spinMaxVelocity = (spinTotalDelta / spinDuration) * 4.25;
-    lastSliceIndex = getSliceIndexAtPointer(wheelAngle, n);
 
     updateTicker(lastSliceIndex, 'spinning');
   }
@@ -931,6 +1441,7 @@ export function createRouletteGame({ container, store, soundEngine, onWinner, on
       if (isSpinning || isWinnerFlash) {
         isSpinning = false;
         isWinnerFlash = false;
+        activeTenseSpin = null;
         onBusyChange?.(false);
       }
 

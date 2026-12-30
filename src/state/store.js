@@ -315,6 +315,7 @@ function createDefaultState() {
     },
     history: [],
     activeGame: 'roulette',
+    tenseMode: false,
     audio: {
       volume: 0.75,
       muted: false,
@@ -348,6 +349,7 @@ function loadPersistedState() {
       const activeGame = VALID_GAMES.includes(parsed.activeGame)
         ? parsed.activeGame
         : defaults.activeGame;
+      const tenseMode = Boolean(parsed.tenseMode);
       const audio = sanitizeAudio(parsed.audio, defaults.audio);
 
       return {
@@ -356,6 +358,7 @@ function loadPersistedState() {
         layers: { people, prizes },
         history,
         activeGame,
+        tenseMode,
         audio,
       };
     }
@@ -388,6 +391,7 @@ function loadPersistedState() {
         activeGame: VALID_GAMES.includes(parsed.activeGame)
           ? parsed.activeGame
           : defaults.activeGame,
+        tenseMode: defaults.tenseMode,
         audio: sanitizeAudio(parsed.audio, defaults.audio),
       };
 
@@ -475,6 +479,7 @@ function createStore() {
       activePresetId: active.activePresetId,
       history: state.history.map((entry) => ({ ...entry })),
       activeGame: state.activeGame,
+      tenseMode: Boolean(state.tenseMode),
       audio: { ...state.audio },
     };
   }
@@ -733,6 +738,30 @@ function createStore() {
     return true;
   }
 
+  function getTenseMode() {
+    return Boolean(state.tenseMode);
+  }
+
+  function setTenseMode(bool) {
+    const next = Boolean(bool);
+    if (Boolean(state.tenseMode) === next) return;
+    state = {
+      ...state,
+      tenseMode: next,
+    };
+    emit('tense');
+  }
+
+  function toggleTenseMode() {
+    const next = !state.tenseMode;
+    state = {
+      ...state,
+      tenseMode: next,
+    };
+    emit('tense');
+    return next;
+  }
+
   function setAudioPrefs(prefs = {}) {
     const nextAudio = { ...state.audio };
     let changed = false;
@@ -796,6 +825,9 @@ function createStore() {
     clearHistory,
     setAutoRemove,
     setActiveGame,
+    getTenseMode,
+    setTenseMode,
+    toggleTenseMode,
     setAudioPrefs,
     getItemColor,
     subscribe,

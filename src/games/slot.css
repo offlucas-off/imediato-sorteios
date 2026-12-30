@@ -56,9 +56,27 @@
   border-color: #FFC629;
 }
 
+.slot-cabinet[data-state='fakeout'] {
+  border-color: #FF7A45;
+  background: #001F40;
+}
+
+.slot-cabinet[data-state='respin'] {
+  border-color: #FFC629;
+  background: #07505A;
+}
+
 .slot-cabinet[data-state='jackpot'] {
   border-color: #FFC629;
   background: #001F40;
+}
+
+.slot-cabinet.is-nudge-charge {
+  animation: slot-nudge-charge 110ms linear infinite;
+}
+
+.slot-cabinet.is-nudge-hit {
+  animation: slot-nudge-hit 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Top Emerald Marquee */
@@ -81,6 +99,18 @@
   color: #001F40;
 }
 
+.slot-cabinet[data-state='fakeout'] .slot-marquee {
+  background: #FF7A45;
+  color: #001F40;
+  animation: slot-jackpot-pulse 190ms ease-in-out infinite alternate;
+}
+
+.slot-cabinet[data-state='respin'] .slot-marquee {
+  background: #001F40;
+  border-color: #FFC629;
+  color: #FFC629;
+}
+
 .slot-cabinet[data-state='jackpot'] .slot-marquee {
   background: #FFC629;
   color: #001F40;
@@ -101,6 +131,15 @@
   background: #03AB80;
 }
 
+.slot-cabinet[data-state='fakeout'] .slot-marquee-diamond {
+  background: #FFC629;
+}
+
+.slot-cabinet[data-state='respin'] .slot-marquee-diamond {
+  background: #FF7A45;
+  border-color: #FFC629;
+}
+
 .slot-marquee-title {
   margin: 0;
   font-family: 'Prompt', 'Segoe UI', sans-serif;
@@ -109,6 +148,9 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
   line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Chasing Bulb Rows (Top & Bottom of Cabinet) */
@@ -136,6 +178,22 @@
 .slot-bulb.is-lit {
   opacity: 1;
   transform: scale(1.16);
+}
+
+.slot-cabinet[data-state='fakeout'] .slot-bulb {
+  background: #FF7A45;
+}
+
+.slot-cabinet[data-state='fakeout'] .slot-bulb:nth-child(odd) {
+  background: #FFC629;
+}
+
+.slot-cabinet[data-state='respin'] .slot-bulb {
+  background: #FFC629;
+}
+
+.slot-cabinet[data-state='respin'] .slot-bulb:nth-child(odd) {
+  background: #FF7A45;
 }
 
 .slot-cabinet[data-state='jackpot'] .slot-bulb {
@@ -393,6 +451,16 @@
   background: #FFC629;
 }
 
+.slot-reel-lamp[data-lamp='alert'] {
+  background: #001F40;
+  border-color: #FF7A45;
+  color: #FFC629;
+}
+
+.slot-reel-lamp[data-lamp='alert'] .slot-reel-lamp-dot {
+  background: #FF7A45;
+}
+
 .slot-reel-lamp[data-lamp='locked'] {
   background: #03AB80;
   border-color: #59CCA7;
@@ -633,6 +701,31 @@
   }
   to {
     transform: scale(1.015);
+  }
+}
+
+@keyframes slot-nudge-charge {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+  75% {
+    transform: translate3d(2px, -1px, 0);
+  }
+}
+
+@keyframes slot-nudge-hit {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
   }
 }
 
